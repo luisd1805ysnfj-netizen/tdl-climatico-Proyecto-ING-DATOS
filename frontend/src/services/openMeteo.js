@@ -1,5 +1,6 @@
+import { fetchJsonResilient } from './resilientJson'
+
 const CURRENT_URL = 'https://api.open-meteo.com/v1/forecast'
-const SEASONAL_URL = 'https://seasonal-api.open-meteo.com/v1/seasonal'
 const HISTORICAL_URL = 'https://archive-api.open-meteo.com/v1/archive'
 
 const numberOrNull = (value) => Number.isFinite(value) ? value : null
@@ -50,23 +51,37 @@ export function describeWeatherCode(code) {
   return Number.isInteger(code) ? descriptions[code] ?? null : null
 }
 
-async function fetchJson(url, signal) {
-  const response = await fetch(url, { signal })
-  if (!response.ok) throw new Error(`Open-Meteo respondió HTTP ${response.status}`)
-  return response.json()
+async function fetchJson(url, signal, ttlMs) {
+  return fetchJsonResilient(url, {
+    signal,
+    label: 'Open-Meteo',
+    timeoutMs: 15000,
+    retries: 1,
+    ttlMs,
+    staleMs: 30 * 24 * 60 * 60 * 1000,
+  })
 }
 
 function weatherParams(latitude, longitude, fields) {
   return new URLSearchParams({
-    latitude: String(latitude),
-    longitude: String(longitude),
+    latitude: Number(latitude).toFixed(3),
+    longitude: Number(longitude).toFixed(3),
     timezone: 'auto',
     ...fields,
   })
 }
 
+function formatDay(period) {
+  return new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(`${period}T00:00:00Z`)).replace('.', '')
+}
+
 async function fetchCurrentWeather(latitude, longitude, signal) {
   const params = weatherParams(latitude, longitude, {
+    forecast_days: '7',
     current: [
       'temperature_2m',
       'relative_humidity_2m',
@@ -75,30 +90,6 @@ async function fetchCurrentWeather(latitude, longitude, signal) {
       'apparent_temperature',
       'weather_code',
     ].join(','),
-  })
-  const result = await fetchJson(`${CURRENT_URL}?${params}`, signal)
-  const current = result.current
-  if (!current || typeof current !== 'object') {
-    throw new Error('Open-Meteo no devolvió condiciones actuales')
-  }
-
-  const weatherCode = numberOrNull(current.weather_code)
-  return {
-    temperature: numberOrNull(current.temperature_2m),
-    humidity: numberOrNull(current.relative_humidity_2m),
-    precipitation: numberOrNull(current.precipitation),
-    wind: numberOrNull(current.wind_speed_10m),
-    feelsLike: numberOrNull(current.apparent_temperature),
-    weatherCode,
-    condition: describeWeatherCode(weatherCode),
-    observedAt: typeof current.time === 'string' ? current.time : null,
-    timezone: typeof result.timezone === 'string' ? result.timezone : null,
-  }
-}
-
-async function fetchSeasonalForecast(latitude, longitude, signal) {
-  const params = weatherParams(latitude, longitude, {
-    forecast_days: '214',
     daily: [
       'temperature_2m_mean',
       'relative_humidity_2m_mean',
@@ -107,14 +98,49 @@ async function fetchSeasonalForecast(latitude, longitude, signal) {
       'weather_code',
     ].join(','),
   })
-  const result = await fetchJson(`${SEASONAL_URL}?${params}`, signal)
-  if (!result.daily?.time?.length) {
-    throw new Error('Open-Meteo no devolvió el pronóstico estacional')
+  const response = await fetchJson(`${CURRENT_URL}?${params}`, signal, 10 * 60 * 1000)
+  const result = response.data
+  const current = result.current
+  if (!current || typeof current !== 'object') {
+    throw new Error('Open-Meteo no devolvió condiciones actuales')
   }
+
+  const weatherCode = numberOrNull(current.weather_code)
+  const forecastDays = (result.daily?.time ?? []).map((period, index) => ({
+    period,
+    month: formatDay(period),
+    temperature: numberOrNull(result.daily.temperature_2m_mean?.[index]),
+    humidity: numberOrNull(result.daily.relative_humidity_2m_mean?.[index]),
+    precipitation: numberOrNull(result.daily.precipitation_sum?.[index]),
+    wind: numberOrNull(result.daily.wind_speed_10m_mean?.[index]),
+    weatherCode: numberOrNull(result.daily.weather_code?.[index]),
+  }))
+  const currentDate = typeof current.time === 'string' ? current.time.slice(0, 10) : ''
+  const todayIndex = forecastDays.findIndex((day) => day.period === currentDate)
+  const forecastTemperatures = forecastDays
+    .map(({ temperature }) => temperature)
+    .filter(Number.isFinite)
   return {
-    monthly: aggregateDailyData(result.daily),
-    periodStart: result.daily.time[0],
-    periodEnd: result.daily.time[result.daily.time.length - 1],
+    current: {
+      temperature: numberOrNull(current.temperature_2m),
+      humidity: numberOrNull(current.relative_humidity_2m),
+      precipitation: numberOrNull(result.daily?.precipitation_sum?.[todayIndex]),
+      precipitationLastHour: numberOrNull(current.precipitation),
+      wind: numberOrNull(current.wind_speed_10m),
+      feelsLike: numberOrNull(current.apparent_temperature),
+      weatherCode,
+      condition: describeWeatherCode(weatherCode),
+      observedAt: typeof current.time === 'string' ? current.time : null,
+      timezone: typeof result.timezone === 'string' ? result.timezone : null,
+    },
+    quickForecast: {
+      daily: forecastDays,
+      range: forecastTemperatures.length
+        ? `${Math.round(Math.min(...forecastTemperatures))}° — ${Math.round(Math.max(...forecastTemperatures))}°C`
+        : null,
+    },
+    sourceStatus: response.status,
+    warning: response.warning,
   }
 }
 
@@ -137,7 +163,8 @@ async function fetchHistoricalWeather(latitude, longitude, signal) {
     start_date: formatDate(startDate),
     end_date: formatDate(endDate),
   })
-  const result = await fetchJson(`${HISTORICAL_URL}?${params}`, signal)
+  const response = await fetchJson(`${HISTORICAL_URL}?${params}`, signal, 24 * 60 * 60 * 1000)
+  const result = response.data
   if (!result.daily?.time?.length) {
     throw new Error('Open-Meteo no devolvió datos históricos')
   }
@@ -148,12 +175,12 @@ async function fetchHistoricalWeather(latitude, longitude, signal) {
   const annualComparison = [...new Map(monthly.map((month) => [month.period.slice(0, 4), month])).keys()]
   const annualRows = []
   for (const year of annualComparison) {
-    const yearMonths = monthly.filter((month) => month.period.startsWith(`${year}-`) && month.temperature !== null)
-    if (!yearMonths.length) continue
+    const yearRows = monthly.filter((month) => month.period.startsWith(`${year}-`))
+    if (!yearRows.length) continue
     const previousRows = annualRows
-    const temperatures = yearMonths.map((month) => month.temperature).filter(Number.isFinite)
-    const precipitations = yearMonths.map((month) => month.precipitation).filter(Number.isFinite)
-    const winds = yearMonths.map((month) => month.wind).filter(Number.isFinite)
+    const temperatures = yearRows.map((month) => month.temperature).filter(Number.isFinite)
+    const precipitations = yearRows.map((month) => month.precipitation).filter(Number.isFinite)
+    const winds = yearRows.map((month) => month.wind).filter(Number.isFinite)
     const temperatureMean = temperatures.length ? average(temperatures) : null
     const precipTotal = precipitations.length ? precipitations.reduce((sum, value) => sum + value, 0) : null
     const windMean = winds.length ? average(winds) : null
@@ -174,9 +201,9 @@ async function fetchHistoricalWeather(latitude, longitude, signal) {
       : (recent - previous) / Math.abs(previous) * 100
     annualRows.push({
       year: Number(year),
-      monthsAvailable: yearMonths.length,
+      monthsAvailable: yearRows.length,
       monthsExpected: 12,
-      dataComplete: yearMonths.length === 12,
+      dataComplete: yearRows.length === 12,
       temperatureMean: numberOrNull(temperatureMean),
       precipitationTotal: numberOrNull(precipTotal),
       windMean: numberOrNull(windMean),
@@ -192,6 +219,8 @@ async function fetchHistoricalWeather(latitude, longitude, signal) {
     annualComparison: annualRows,
     periodStart: result.daily.time[0],
     periodEnd: result.daily.time[result.daily.time.length - 1],
+    sourceStatus: response.status,
+    warning: response.warning,
   }
 }
 
@@ -251,7 +280,7 @@ function aggregateDailyData(daily) {
   })
 }
 
-function makeChart(history, seasonal) {
+function makeChart(history, quickForecast) {
   const historicRows = (history?.monthly ?? []).map((month) => ({
     ...month,
     historico: month.temperature,
@@ -259,7 +288,7 @@ function makeChart(history, seasonal) {
     humedadHistorica: month.humidity,
     humedadPronostico: null,
   }))
-  const forecastRows = (seasonal?.monthly ?? []).map((month) => ({
+  const forecastRows = (quickForecast?.daily ?? []).map((month) => ({
     ...month,
     historico: null,
     predicción: month.temperature,
@@ -269,74 +298,96 @@ function makeChart(history, seasonal) {
   return [...historicRows, ...forecastRows]
 }
 
-function sourceResult(name, url, result) {
-  const connected = result.status === 'fulfilled'
+function sourceResult(name, url, response, error) {
+  const status = response?.sourceStatus ?? 'error'
   return {
     name,
     url,
-    connected,
-    error: connected ? '' : result.reason instanceof Error
-      ? result.reason.message
-      : String(result.reason),
+    status,
+    connected: status === 'connected',
+    error: response?.warning ?? (error instanceof Error ? error.message : error ? String(error) : ''),
   }
 }
 
-export async function getClimateOutlook({ latitude, longitude }, signal) {
+export async function getClimateOutlook({ latitude, longitude }, signal, onProgress) {
   if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
       !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
     throw new TypeError('Se requieren coordenadas válidas para consultar el clima')
   }
 
-  const results = await Promise.allSettled([
-    fetchCurrentWeather(latitude, longitude, signal),
-    fetchSeasonalForecast(latitude, longitude, signal),
-    fetchHistoricalWeather(latitude, longitude, signal),
-  ])
+  let quickResponse = null
+  let quickError = null
+  try {
+    quickResponse = await fetchCurrentWeather(latitude, longitude, signal)
+  } catch (error) {
+    if (error.name === 'AbortError' || signal?.aborted) throw error
+    quickError = error
+  }
+  const current = quickResponse?.current ?? null
+  const quickForecast = quickResponse?.quickForecast ?? null
+  const fastSources = {
+    current: sourceResult(
+      'Open-Meteo Forecast API · actual',
+      'https://open-meteo.com/en/docs',
+      quickResponse,
+      quickError,
+    ),
+    quickForecast: sourceResult(
+      'Open-Meteo Forecast API · 7 días',
+      'https://open-meteo.com/en/docs',
+      quickResponse,
+      quickError,
+    ),
+    historical: {
+      name: 'Open-Meteo Historical Weather API · reanalysis',
+      url: 'https://open-meteo.com/en/docs/historical-weather-api',
+      status: 'loading',
+      connected: false,
+      error: '',
+    },
+  }
+  const fastOutlook = {
+    current,
+    quickForecast,
+    historical: null,
+    chart: makeChart(null, quickForecast),
+    range: quickForecast?.range ?? null,
+    sources: fastSources,
+  }
+  onProgress?.(fastOutlook)
+
+  let historical = null
+  let historicalError = null
+  try {
+    historical = await fetchHistoricalWeather(latitude, longitude, signal)
+  } catch (error) {
+    if (error.name === 'AbortError' || signal?.aborted) throw error
+    historicalError = error
+  }
   if (signal?.aborted) {
     const error = new Error('Consulta cancelada')
     error.name = 'AbortError'
     throw error
   }
 
-  const [currentResult, seasonalResult, historicalResult] = results
-  const current = currentResult.status === 'fulfilled' ? currentResult.value : null
-  const seasonal = seasonalResult.status === 'fulfilled' ? seasonalResult.value : null
-  const historical = historicalResult.status === 'fulfilled' ? historicalResult.value : null
   const sources = {
-    current: sourceResult(
-      'Open-Meteo Forecast API',
-      'https://open-meteo.com/en/docs',
-      currentResult,
-    ),
-    seasonal: sourceResult(
-      'Open-Meteo Seasonal Forecast API · ECMWF',
-      'https://open-meteo.com/en/docs/seasonal-forecast-api',
-      seasonalResult,
-    ),
+    ...fastSources,
     historical: sourceResult(
       'Open-Meteo Historical Weather API · reanalysis',
       'https://open-meteo.com/en/docs/historical-weather-api',
-      historicalResult,
+      historical,
+      historicalError,
     ),
   }
-
-  if (!current && !seasonal && !historical) {
-    throw new Error(Object.values(sources).map(({ error }) => error).join(' · '))
-  }
-
-  const forecastTemperatures = (seasonal?.monthly ?? [])
-    .map(({ temperature }) => temperature)
-    .filter(Number.isFinite)
-  const range = forecastTemperatures.length
-    ? `${Math.round(Math.min(...forecastTemperatures))}° — ${Math.round(Math.max(...forecastTemperatures))}°C`
-    : null
-
-  return {
-    current,
-    seasonal,
+  const completeOutlook = {
+    ...fastOutlook,
     historical,
-    chart: makeChart(historical, seasonal),
-    range,
+    chart: makeChart(historical, quickForecast),
     sources,
   }
+  onProgress?.(completeOutlook)
+  if (!current && !historical) {
+    throw new Error(Object.values(sources).map(({ error }) => error).filter(Boolean).join(' · '))
+  }
+  return completeOutlook
 }

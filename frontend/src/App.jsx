@@ -1,4 +1,4 @@
-import { createElement, useEffect, useMemo, useRef, useState } from 'react'
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapContainer, TileLayer, Marker, Polyline, Popup, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import {
@@ -31,6 +31,214 @@ const cropIcons = {
 
 const unavailableMessage = 'Dato no disponible / Pendiente de conexión a API oficial'
 const referenceOnlyMessage = 'Referencia orientativa, no oficial; no es una cotización ni una oferta de compra.'
+const regionalAverageSeries = 'Promedio regional América (promedio simple)'
+const priceHorizons = [
+  { key: 'hoy', label: 'Hoy' },
+  { key: 'una_semana', label: '1 semana' },
+  { key: 'un_mes', label: '1 mes' },
+  { key: 'a_cosecha', label: 'A cosecha' },
+  { key: 'un_anio', label: '1 año' },
+]
+
+function findCropPriceSeries(payload, cropName, region, country) {
+  const candidates = (payload?.precios_cultivos?.series ?? []).filter((series) =>
+    series.cultivo === cropName && series.region === region && series.historial?.length,
+  )
+  const selected = candidates.find((series) => series.detalle_region === country)
+  return selected
+    ?? candidates.find((series) => series.detalle_region === 'Promedio regional América (promedio simple)')
+    ?? candidates[0]
+    ?? null
+}
+
+function formatProjection(series, horizon) {
+  if (!series) return 'Sin precios curados de esta región.'
+  if (horizon === 'a_cosecha' && !series.dias_cosecha_estimados) {
+    return 'Tiempo de cosecha sin fuente validada; no se proyecta.'
+  }
+  const projection = series?.proyecciones?.[horizon]
+  if (!projection) {
+    if (horizon === 'hoy' && series.historial?.length) {
+      const latest = series.historial[series.historial.length - 1]
+      return `Último dato reportado (${latest.periodo}), no es precio de hoy: ${latest.precio.toFixed(2)} ${series.moneda}/${series.unidad}`
+    }
+    if (series.frecuencia === 'anual' && ['una_semana', 'un_mes'].includes(horizon)) {
+      return 'Fuente anual: no permite estimar horizontes menores a un año.'
+    }
+    return `Sin predicción: se requieren ${series.frecuencia === 'anual' ? 'al menos 5 datos anuales' : '60 meses'} de precios reportados.`
+  }
+  if (projection.tipo === 'ultimo_dato_observado') {
+    return `Último dato anual (${projection.fecha_objetivo}), no es precio de hoy: ${projection.estimado.toFixed(2)} ${series.moneda}/${series.unidad}`
+  }
+  return `${projection.estimado.toFixed(2)} ${series.moneda}/${series.unidad} · IC aprox. ${projection.limite_inferior_95.toFixed(2)}–${projection.limite_superior_95.toFixed(2)}`
+}
+
+function formatPricePerKg(value, exchangeRate) {
+  if (!Number.isFinite(value)) return '—'
+  const mxnPerKg = Number.isFinite(exchangeRate) && exchangeRate > 0 ? value / exchangeRate : null
+  return `${value.toFixed(2)} USD/kg${mxnPerKg === null ? '' : ` · ≈${mxnPerKg.toFixed(2)} MXN/kg`}`
+}
+
+function formatPValue(value) {
+  if (!Number.isFinite(value)) return 'no disponible'
+  if (value === 0) return '< 0.000001'
+  return value < 0.000001 ? value.toExponential(2) : value.toFixed(6)
+}
+
+function parseQuarter(period) {
+  const quarterly = /^(\d{4})-T([1-4])$/.exec(period ?? '')
+  if (quarterly) return { year: Number(quarterly[1]), quarter: Number(quarterly[2]) }
+  const monthly = /^(\d{4})-(\d{2})$/.exec(period ?? '')
+  if (monthly && Number(monthly[2]) >= 1 && Number(monthly[2]) <= 12) {
+    return { year: Number(monthly[1]), quarter: Math.floor((Number(monthly[2]) - 1) / 3) + 1 }
+  }
+  const annual = /^(\d{4})$/.exec(period ?? '')
+  return annual ? { year: Number(annual[1]), quarter: 4 } : null
+}
+
+function createAnnualQuarterlyRows(series, convertPrice, latestReportedYear) {
+  const anchorsByYear = new Map()
+  for (const point of series?.historial ?? []) {
+    if (!/^\d{4}$/.test(point.periodo) || !Number.isFinite(point.precio)) continue
+    anchorsByYear.set(Number(point.periodo), {
+      year: Number(point.periodo),
+      price: point.precio,
+      lower: point.precio,
+      upper: point.precio,
+      reported: true,
+    })
+  }
+  for (const point of series?.puente_hasta_2026 ?? []) {
+    const year = Number(point.fecha_objetivo)
+    if (!Number.isInteger(year) || !Number.isFinite(point.estimado) || anchorsByYear.has(year)) continue
+    anchorsByYear.set(year, {
+      year,
+      price: point.estimado,
+      lower: point.limite_inferior_95,
+      upper: point.limite_superior_95,
+      reported: false,
+    })
+  }
+  const forecast = series?.proyecciones?.un_anio
+  const forecastYear = Number(forecast?.fecha_objetivo)
+  if (Number.isInteger(forecastYear) && Number.isFinite(forecast.estimado) && !anchorsByYear.has(forecastYear)) {
+    anchorsByYear.set(forecastYear, {
+      year: forecastYear,
+      price: forecast.estimado,
+      lower: forecast.limite_inferior_95,
+      upper: forecast.limite_superior_95,
+      reported: false,
+    })
+  }
+
+  const anchors = [...anchorsByYear.values()].sort((left, right) => left.year - right.year)
+  const interpolate = (quarterIndex, key) => {
+    const left = [...anchors].reverse().find((point) => point.year * 4 + 3 <= quarterIndex)
+    const right = anchors.find((point) => point.year * 4 + 3 >= quarterIndex)
+    if (!left || !right || !Number.isFinite(left[key]) || !Number.isFinite(right[key])) return null
+    if (left.year === right.year) return left[key]
+    const leftIndex = left.year * 4 + 3
+    const rightIndex = right.year * 4 + 3
+    return left[key] + (right[key] - left[key]) * ((quarterIndex - leftIndex) / (rightIndex - leftIndex))
+  }
+
+  return Array.from({ length: (2027 - 2016 + 1) * 4 }, (_, index) => {
+    const year = 2016 + Math.floor(index / 4)
+    const quarter = index % 4 + 1
+    const quarterIndex = year * 4 + quarter - 1
+    const annualPoint = anchorsByYear.get(year)
+    const reported = quarter === 4 && annualPoint?.reported ? annualPoint : null
+    const estimate = interpolate(quarterIndex, 'price')
+    const isFuture = year > latestReportedYear
+    const lower = isFuture ? interpolate(quarterIndex, 'lower') : null
+    const upper = isFuture ? interpolate(quarterIndex, 'upper') : null
+    const lowerKg = Number.isFinite(lower) ? convertPrice(lower) : null
+    const upperKg = Number.isFinite(upper) ? convertPrice(upper) : null
+    return {
+      periodo: `${year}-T${quarter}`,
+      historico: reported ? convertPrice(reported.price) : null,
+      originalHistorico: reported?.price ?? null,
+      noOficial: Number.isFinite(estimate) ? convertPrice(estimate) : null,
+      noOficialEsAncla: Boolean(reported),
+      esProyeccion: isFuture,
+      inferior: lowerKg,
+      superior: upperKg,
+      incertidumbre: lowerKg !== null && upperKg !== null ? Math.max(0, upperKg - lowerKg) : null,
+    }
+  })
+}
+
+function createSubannualQuarterlyRows(series, convertPrice) {
+  const grouped = new Map()
+  const projections = new Map()
+  for (const point of series?.historial ?? []) {
+    const period = parseQuarter(point.periodo)
+    if (!period || period.year < 2016 || period.year > 2027 || !Number.isFinite(point.precio)) continue
+    const key = `${period.year}-T${period.quarter}`
+    const count = Number.isFinite(point.observaciones) && point.observaciones > 0 ? point.observaciones : 1
+    const group = grouped.get(key) ?? { weightedPrice: 0, count: 0 }
+    group.weightedPrice += point.precio * count
+    group.count += count
+    grouped.set(key, group)
+  }
+  for (const point of Object.values(series?.proyecciones ?? {})) {
+    if (!point || !Number.isFinite(point.estimado)) continue
+    const period = parseQuarter(point.fecha_objetivo)
+    if (!period || period.year < 2016 || period.year > 2027) continue
+    projections.set(`${period.year}-T${period.quarter}`, point)
+  }
+  const rows = new Map(Array.from({ length: (2027 - 2016 + 1) * 4 }, (_, index) => {
+    const year = 2016 + Math.floor(index / 4)
+    const quarter = index % 4 + 1
+    const periodo = `${year}-T${quarter}`
+    const group = grouped.get(periodo)
+    const projection = projections.get(periodo)
+    const value = group ? group.weightedPrice / group.count : null
+    const lower = Number.isFinite(projection?.limite_inferior_95)
+      ? convertPrice(projection.limite_inferior_95)
+      : null
+    const upper = Number.isFinite(projection?.limite_superior_95)
+      ? convertPrice(projection.limite_superior_95)
+      : null
+    return [periodo, {
+      periodo,
+      historico: Number.isFinite(value) ? convertPrice(value) : null,
+      originalHistorico: value,
+      noOficial: Number.isFinite(projection?.estimado) ? convertPrice(projection.estimado) : null,
+      noOficialEsAncla: Boolean(group) || projection?.tipo === 'ultimo_dato_observado',
+      esProyeccion: Boolean(projection && projection.tipo !== 'ultimo_dato_observado'),
+      inferior: lower,
+      superior: upper,
+      incertidumbre: lower !== null && upper !== null ? Math.max(0, upper - lower) : null,
+    }]
+  }))
+  return [...rows.values()]
+}
+
+function PriceChartTooltip({ active, payload, label, exchangeRate }) {
+  if (!active || !payload?.length) return null
+  const point = payload[0].payload
+  const values = new Map(payload.map((item) => [item.dataKey, item.value]))
+  const historical = values.get('historico')
+  const prediction = values.get('noOficial')
+  const lower = values.get('inferior')
+  const upper = values.get('superior')
+  return (
+    <div className="price-chart-tooltip">
+      <strong>{label}</strong>
+      {Number.isFinite(historical) && <span>Histórico reportado: {formatPricePerKg(historical, exchangeRate)}</span>}
+      {Number.isFinite(prediction) && !point.noOficialEsAncla && (
+        <span>{point.esProyeccion ? 'Proyección trimestral (No oficial)' : 'Interpolación trimestral (No oficial)'}: {formatPricePerKg(prediction, exchangeRate)}</span>
+      )}
+      {Number.isFinite(lower) && Number.isFinite(upper) && (
+        <span>Intervalo estimado 95%: {formatPricePerKg(lower, exchangeRate)} – {formatPricePerKg(upper, exchangeRate)}</span>
+      )}
+      {Number.isFinite(point.originalHistorico) && (
+        <small>FAOSTAT reporta originalmente {point.originalHistorico.toFixed(2)} USD/tonelada.</small>
+      )}
+    </div>
+  )
+}
 
 function formatReferencePrice(pricesPerKg) {
   if (!pricesPerKg || !Number.isFinite(pricesPerKg.MXN) || !Number.isFinite(pricesPerKg.USD)) {
@@ -68,6 +276,39 @@ const distanceKm = ([lat1, lng1], [lat2, lng2]) => {
     Math.cos(radians(lat1)) * Math.cos(radians(lat2)) *
     Math.sin(longitudeDelta / 2) ** 2)
   return 6371 * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine))
+}
+
+function getPriceLocationReference(location) {
+  const latitude = Number(location?.latitude)
+  const longitude = Number(location?.longitude)
+  const label = normalizeText(String(location?.label ?? ''))
+  const localReferences = [
+    { name: 'colima', coordinates: [19.2433, -103.7250] },
+    { name: 'tecoman', coordinates: [18.9125, -103.8753] },
+    { name: 'manzanillo', coordinates: [19.0522, -104.3158] },
+  ]
+  const nearColima = Number.isFinite(latitude) && Number.isFinite(longitude)
+    && localReferences.some(({ coordinates }) => distanceKm([latitude, longitude], coordinates) <= 70)
+  const namedColima = localReferences.some(({ name }) => label.includes(name))
+  if (location?.selectedRegion === 'Colima' || nearColima || namedColima) {
+    return {
+      region: 'México',
+      country: 'Mexico',
+      description: 'México · precio nacional al productor; no es municipal.',
+    }
+  }
+  if (latitude >= -60 && latitude <= 84 && longitude >= -180 && longitude <= -30) {
+    return {
+      region: 'América',
+      country: regionalAverageSeries,
+      description: 'América · promedio simple regional; el país no se resuelve solo con coordenadas.',
+    }
+  }
+  return {
+    region: 'Sin cobertura',
+    country: '',
+    description: 'Sin cobertura FAOSTAT para esta ubicación; no se asigna un país.',
+  }
 }
 
 const formatDuration = (seconds) => {
@@ -298,6 +539,7 @@ function BuyerDetails({ buyer, crop, exchangeRate }) {
 export default function App() {
   const [crop, setCrop] = useState('Zanahoria')
   const [region, setRegion] = useState('AMERICA')
+  const [priceHorizon, setPriceHorizon] = useState('hoy')
   const [cropSearch, setCropSearch] = useState('')
   const [cropFilter, setCropFilter] = useState('todos')
   const [markParcel, setMarkParcel] = useState(false)
@@ -387,10 +629,30 @@ export default function App() {
     latitude: locationOverride?.latitude ?? regionData.latitude,
     longitude: locationOverride?.longitude ?? regionData.longitude,
   }
+  const priceLocationReference = getPriceLocationReference({
+    ...selectedLocation,
+    label: locationOverride?.city ?? regionData.city,
+    selectedRegion: region,
+  })
+  const priceRegion = priceLocationReference.region
+  const availablePriceCountries = [...new Set(
+    (observatorioData?.precios_cultivos?.series ?? [])
+      .filter((series) => series.cultivo === crop && series.region === priceRegion)
+      .map((series) => series.detalle_region)
+      .filter(Boolean),
+  )].sort((left, right) => {
+    if (left === regionalAverageSeries) return -1
+    if (right === regionalAverageSeries) return 1
+    return left.localeCompare(right)
+  })
+  const priceCountry = availablePriceCountries.includes(priceLocationReference.country)
+    ? priceLocationReference.country
+    : availablePriceCountries[0] ?? ''
   const climateRequest = useClimateOutlook(selectedLocation)
   const mappedMarketsRequest = useMappedMarkets(selectedLocation)
   const forecast = climateRequest.outlook
   const currentWeather = forecast?.current ?? null
+  const currentWeatherLoading = !forecast?.sources?.current && climateRequest.loading
   const liveAnnualComparison = forecast?.historical?.annualComparison ?? []
   const cropSuitability = (name) => {
     const apiRequirements = cropRequirements.data?.crops[name]
@@ -610,11 +872,6 @@ export default function App() {
           </button>
         </nav>
           <section className="sidebar-live-panel" aria-label="Estado rápido y navegación">
-            <div className="sidebar-location">
-              <span>UBICACIÓN ACTUAL</span>
-              <strong>{locationOverride?.name ?? regionData.city}</strong>
-              <small>{selectedLocation.latitude.toFixed(4)}, {selectedLocation.longitude.toFixed(4)}</small>
-            </div>
             <div className="sidebar-system-status">
               <span><i /> Capa Oro: 3,294 registros</span>
               <span><i /> Linaje: 0 fallos</span>
@@ -735,8 +992,12 @@ export default function App() {
                 <span>Clima ahora</span>
                 <strong>{regionData.city}</strong>
               </div>
-              <span className={`live-badge ${currentWeather ? '' : 'demo'}`}>
-                <i /> {currentWeather ? 'API conectada' : climateRequest.loading ? 'Consultando' : 'No disponible'}
+              <span className={`live-badge ${forecast?.sources?.current?.status === 'connected' ? '' : 'demo'}`}>
+                <i /> {forecast?.sources?.current?.status === 'cache'
+                  ? 'Caché local'
+                  : forecast?.sources?.current?.connected
+                    ? 'API conectada'
+                    : currentWeatherLoading ? 'Consultando clima' : 'No disponible'}
               </span>
             </div>
 
@@ -765,17 +1026,21 @@ export default function App() {
               </div>
             ) : (
               <p className="weather-unavailable" role="status">
-                {climateRequest.loading ? 'Consultando Open-Meteo…' : unavailableMessage}
+                {currentWeatherLoading ? 'Consultando Open-Meteo…' : unavailableMessage}
                 {currentWeatherError && <span>{currentWeatherError}</span>}
               </p>
             )}
 
             <div className="metrics-grid">
               <Metric icon={Droplets} label="Humedad" value={currentWeather?.humidity} unit="%" />
-              <Metric icon={CloudRain} label="Precipitación" value={currentWeather?.precipitation} unit=" mm" />
+              <Metric icon={CloudRain} label="Lluvia hoy" value={currentWeather?.precipitation} unit=" mm" />
               <Metric icon={Wind} label="Viento" value={currentWeather?.wind} unit=" km/h" />
               <Metric icon={ThermometerSun} label="Sensación" value={currentWeather?.feelsLike} unit="°C" />
             </div>
+            <p className="climate-attribution">
+              Lluvia hoy = acumulado diario de Open-Meteo (<code>precipitation_sum</code>); 0.0 mm es un valor válido.
+              El histórico suma los acumulados diarios por mes y por año.
+            </p>
             <p className="climate-attribution">
               Fuente: <a href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">Open-Meteo Forecast API</a>
               {' · '}dato de modelo, no observación de estación
@@ -785,8 +1050,8 @@ export default function App() {
             <div className="forecast-card">
               <div className="forecast-top">
                 <div>
-                  <span>Histórico y pronóstico estacional</span>
-                  <strong>{forecast?.range ?? (climateRequest.loading ? 'Consultando APIs…' : unavailableMessage)}</strong>
+                  <span>Histórico y pronóstico rápido · 7 días</span>
+                  <strong>{forecast?.range ?? (currentWeatherLoading ? 'Consultando Open-Meteo…' : unavailableMessage)}</strong>
                 </div>
               </div>
               <div className="forecast-chart">
@@ -818,15 +1083,10 @@ export default function App() {
               </div>
               <p>
                 Histórico de <a href="https://open-meteo.com/en/docs/historical-weather-api" target="_blank" rel="noreferrer">Open-Meteo Historical Weather API</a>
-                {' · '}pronóstico de <a href="https://open-meteo.com/en/docs/seasonal-forecast-api" target="_blank" rel="noreferrer">Seasonal Forecast API / ECMWF</a>.
-                {' '}Histórico de reanálisis, no observación de estación. Pronóstico de área (~36 km), sin corrección de sesgo.
+                {' · '}pronóstico rápido de 7 días de la misma API.
+                {' '}Histórico mensual de reanálisis, no observación de estación. Pronóstico de área, sin corrección de sesgo.
                 {' '}Open-Meteo gratuito: solo uso no comercial; datos <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>.
               </p>
-              {forecast?.sources?.seasonal?.error && (
-                <p className="climate-source-error" role="status">
-                  Pronóstico estacional no disponible: {forecast.sources.seasonal.error}
-                </p>
-              )}
               {forecast?.sources?.historical?.error && (
                 <p className="climate-source-error" role="status">
                   Histórico no disponible: {forecast.sources.historical.error}
@@ -857,7 +1117,9 @@ export default function App() {
                 ? 'Error API · referencias disponibles'
                 : market.connected
                   ? 'API de precios conectada'
-                  : 'Referencias orientativas · API pendiente'}
+                  : market.isConfigured
+                    ? 'Catálogo local activo · API configurada sin datos'
+                    : 'Catálogo local activo · sin clave configurada'}
             </span>
             <button onClick={() => {
               market.refresh()
@@ -910,8 +1172,8 @@ export default function App() {
                         <div key={row.year}>
                           <strong>{row.year}</strong>
                           <small>{row.monthsAvailable}/12 meses</small>
-                          <span>Tmax {row.temperatureMean === null ? '—' : `${row.temperatureMean.toFixed(1)} °C`}</span>
-                          <span>Lluvia {row.precipitationTotal === null ? '—' : `${row.precipitationTotal.toFixed(1)} mm`}</span>
+                          <span>Temp. media {row.temperatureMean === null ? '—' : `${row.temperatureMean.toFixed(1)} °C`}</span>
+                          <span>Lluvia anual {row.precipitationTotal === null ? '—' : `${row.precipitationTotal.toFixed(1)} mm`}</span>
                           <span>{row.precipitationVariationPct === null
                             ? 'Sin variación previa'
                             : `${row.precipitationVariationPct >= 0 ? '+' : ''}${row.precipitationVariationPct.toFixed(1)}% precipitación`}</span>
@@ -983,6 +1245,29 @@ export default function App() {
                   <p className="interannual-warning">No hay datos reales para esta ubicación y año. Seleccione otro municipio o año disponible.</p>
                 )}
               </section>
+              <div className="price-forecast-controls">
+                <div className="price-location-reference">
+                  <span>Referencia asociada a la ubicación</span>
+                  <strong>{priceLocationReference.description}</strong>
+                  <small>{locationOverride?.city ?? regionData.city} · {selectedLocation.latitude.toFixed(4)}, {selectedLocation.longitude.toFixed(4)}</small>
+                </div>
+                <div>
+                  <span>Horizonte · estimación no oficial</span>
+                  <div className="price-horizon-buttons">
+                    {priceHorizons.map(({ key, label }) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={priceHorizon === key ? 'active' : ''}
+                        aria-pressed={priceHorizon === key}
+                        onClick={() => setPriceHorizon(key)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
               <div className="recommendation-count" aria-live="polite">
                 {matchingCrops.length} {matchingCrops.length === 1 ? 'cultivo' : 'cultivos'} en catálogo · precios orientativos locales; API opcional
               </div>
@@ -991,6 +1276,9 @@ export default function App() {
                 {filteredCrops.map((item, index) => {
                   const suitability = cropSuitability(item.name)
                   const marketQuote = market.prices[item.name]
+                  const cropPriceSeries = findCropPriceSeries(observatorioData, item.name, priceRegion, priceCountry)
+                  const cropPriceForecast = cropPriceSeries?.proyecciones?.[priceHorizon]
+                  const harvestDays = cropPriceSeries?.dias_cosecha_estimados
                   return (
                   <article className={`crop-card ${crop === item.name ? 'highlight' : ''}`} key={item.name}>
                     <div className="crop-rank">{String(index + 1).padStart(2, '0')}</div>
@@ -1010,8 +1298,22 @@ export default function App() {
                       </p>
                     </div>
                     <div className="crop-price">
-                      <span>{marketQuote ? 'Cotización de API' : 'Precio de referencia · no oficial'}</span>
+                      <span>{marketQuote ? 'Cotización API declarada · no oficial' : 'Precio orientativo local · no oficial'}</span>
                       <strong>{formatCropPrice(item.name, marketQuote, exchange.rate)}</strong>
+                      <small className="crop-projection">
+                        {cropPriceForecast?.tipo === 'ultimo_dato_observado'
+                          || (priceHorizon === 'hoy' && cropPriceSeries?.historial?.length)
+                          ? 'FAOSTAT · último dato reportado'
+                          : cropPriceForecast
+                            ? `Predicción ${priceHorizons.find(({ key }) => key === priceHorizon)?.label} · No oficial`
+                            : 'Dato histórico o predicción no disponible'}
+                      </small>
+                      <small className="crop-projection-value">{formatProjection(cropPriceSeries, priceHorizon)}</small>
+                      <small className="crop-harvest-time">
+                        Cosecha: {Number.isFinite(harvestDays)
+                          ? `~${harvestDays} días · ${cropPriceSeries.fuente_estimacion_cosecha ?? 'fuente no indicada'}`
+                          : 'tiempo estimado no disponible'}
+                      </small>
                     </div>
                     <button onClick={() => selectCrop(item.name)}>
                       Ver puntos <ChevronRight size={16} />
@@ -1041,7 +1343,8 @@ export default function App() {
                       {`${visibleBuyers.filter((buyer) => !buyer.isReferencePoint).length} API · ${
                         visibleBuyers.filter((buyer) => buyer.isReferencePoint).length
                       } ref · ${
-                        mappedMarketsRequest.error ? 'OSM error' : mappedMarketsRequest.loading
+                        mappedMarketsRequest.error ? 'OSM error' : mappedMarketsRequest.status === 'cache'
+                          ? 'OSM caché' : mappedMarketsRequest.loading
                           ? 'OSM…'
                           : `${mappedMarketsRequest.locations.length} OSM`
                       }`}
@@ -1347,8 +1650,16 @@ export default function App() {
             climate={climateRequest}
             requirements={cropRequirements}
             mappedMarkets={mappedMarketsRequest}
+            localReferenceCount={localReferencePoints.length}
             exchange={exchange}
             crop={crop}
+            currentLocation={{
+              label: locationOverride?.city ?? regionData.city,
+              latitude: selectedLocation.latitude,
+              longitude: selectedLocation.longitude,
+              status: locationStatus,
+              selectedRegion: region,
+            }}
             routeResult={routeResult}
             onRefresh={() => {
               market.refresh()
@@ -1378,31 +1689,98 @@ export default function App() {
   )
 }
 
-function SourcesView({ market, climate, requirements, mappedMarkets, exchange, crop, routeResult, onRefresh, onBack }) {
+function SourcesView({ market, climate, requirements, mappedMarkets, localReferenceCount, exchange, crop, currentLocation, routeResult, onRefresh, onBack }) {
   const [sourceSearch, setSourceSearch] = useState('')
   const [sourceStatus, setSourceStatus] = useState('all')
   const [pipelineData, setPipelineData] = useState(null)
+  const [priceChartCrop, setPriceChartCrop] = useState(crop)
   const [analyticalData, setAnalyticalData] = useState({
     e1: null,
     e2: null,
     e3: null,
   })
-  useEffect(() => {
-    let active = true
-    fetch('/data/observatorio.json')
-      .then((response) => response.ok ? response.json() : null)
-      .then((payload) => { if (active) setPipelineData(payload) })
-      .catch(() => { if (active) setPipelineData(null) })
-    Promise.all([
-      fetch('/data/resultados_e1.json').then((response) => response.ok ? response.json() : null).catch(() => null),
-      fetch('/data/resultados_e2.json').then((response) => response.ok ? response.json() : null).catch(() => null),
-      fetch('/data/resultados_e3.json').then((response) => response.ok ? response.json() : null).catch(() => null),
-    ]).then(([e1, e2, e3]) => {
-      if (active) setAnalyticalData({ e1, e2, e3 })
-    })
-    return () => { active = false }
+  const exportedDataRequest = useRef(0)
+  const refreshExportedData = useCallback(async () => {
+    const requestId = ++exportedDataRequest.current
+    const loadJson = async (path) => {
+      try {
+        const response = await fetch(path, { cache: 'no-store' })
+        return response.ok ? await response.json() : null
+      } catch {
+        return null
+      }
+    }
+    const [pipeline, e1, e2, e3] = await Promise.all([
+      loadJson('/data/observatorio.json'),
+      loadJson('/data/resultados_e1.json'),
+      loadJson('/data/resultados_e2.json'),
+      loadJson('/data/resultados_e3.json'),
+    ])
+    if (requestId !== exportedDataRequest.current) return
+    setPipelineData(pipeline)
+    setAnalyticalData({ e1, e2, e3 })
   }, [])
+  useEffect(() => {
+    refreshExportedData()
+    return () => { exportedDataRequest.current += 1 }
+  }, [refreshExportedData])
   const climateSources = climate.outlook?.sources ?? {}
+  const localECOCROPCrops = Object.keys(referenceCatalog.crops ?? {}).length
+  const goldDailyRows = pipelineData?.calidad?.oro_diario_filas
+  const analysisSampleNote = (count) => Number.isFinite(goldDailyRows)
+    && Number.isFinite(count)
+    && count !== goldDailyRows
+    ? `Se analizaron ${count} de ${goldDailyRows} registros de Capa Oro; el JSON no identifica el criterio de exclusión.`
+    : ''
+  useEffect(() => setPriceChartCrop(crop), [crop])
+  const priceChartLocationReference = getPriceLocationReference(currentLocation)
+  const priceChartRegion = priceChartLocationReference.region
+  const priceChartCountries = [...new Set(
+    (pipelineData?.precios_cultivos?.series ?? [])
+      .filter((series) => (
+        series.cultivo === priceChartCrop
+        && series.region === priceChartRegion
+        && series.historial?.length
+      ))
+      .map((series) => series.detalle_region)
+      .filter(Boolean),
+  )].sort((left, right) => {
+    if (left === regionalAverageSeries) return -1
+    if (right === regionalAverageSeries) return 1
+    return left.localeCompare(right)
+  })
+  const priceChartCountry = priceChartCountries.includes(priceChartLocationReference.country)
+    ? priceChartLocationReference.country
+    : priceChartCountries[0] ?? ''
+  const priceChartSeries = findCropPriceSeries(pipelineData, priceChartCrop, priceChartRegion, priceChartCountry)
+  const priceCropStatus = pipelineData?.precios_cultivos?.catalogo
+    ?.find((item) => item.cultivo === priceChartCrop)
+  const priceChartIsAnnual = priceChartSeries?.frecuencia === 'anual'
+  const priceChartAnnualHistory = (priceChartSeries?.historial ?? [])
+    .filter((item) => /^\d{4}$/.test(item.periodo) && Number(item.periodo) >= 2016 && Number(item.periodo) <= 2026)
+  const priceChartLatestReported = priceChartAnnualHistory.reduce(
+    (latest, item) => Math.max(latest, Number(item.periodo)),
+    0,
+  )
+  const priceChartUsdPerKg = (value) => {
+    if (!Number.isFinite(value) || priceChartSeries?.moneda !== 'USD') return null
+    const unit = normalizeText(priceChartSeries.unidad ?? '')
+    if (unit.includes('tonne') || unit.includes('tonelada')) return value / 1000
+    if (unit === 'kg' || unit.includes('kilogram')) return value
+    return null
+  }
+  const priceChartRows = priceChartIsAnnual
+    ? createAnnualQuarterlyRows(priceChartSeries, priceChartUsdPerKg, priceChartLatestReported)
+    : createSubannualQuarterlyRows(priceChartSeries, priceChartUsdPerKg)
+  const latestReportedQuarter = [...priceChartRows].reverse()
+    .find((point) => Number.isFinite(point.historico))
+  const price2027Quarter = priceChartRows.find(
+    (point) => point.periodo === '2027-T4' && Number.isFinite(point.noOficial),
+  )
+  const expectedVariationPct = latestReportedQuarter && price2027Quarter && latestReportedQuarter.historico !== 0
+    ? (price2027Quarter.noOficial - latestReportedQuarter.historico)
+      / Math.abs(latestReportedQuarter.historico) * 100
+    : null
   const apiCrops = new Set(market.priceRecords.map((record) => record.crop))
   const displayPriceRecords = [
     ...market.priceRecords.map((record) => ({ ...record, isReferenceOnly: false })),
@@ -1415,15 +1793,16 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
       })),
   ]
   const sourceState = (source, loading) => {
+    if (source?.status === 'cache') return 'Dataset cargado · caché local'
+    if (source?.connected) return 'API activa · datos cargados'
+    if (source?.status === 'loading') return 'Consultando en segundo plano'
+    if (source?.error) return `No disponible · ${source.error}`
     if (loading) return 'Consultando API'
-    if (source?.connected) return 'API conectada'
-    return 'Dato no disponible'
+    return 'Sin datos disponibles'
   }
   const routeSourceLabel = routeResult?.mode === 'api'
     ? 'TollGuru · datos de la consulta'
-    : routeResult?.mode === 'simulation'
-      ? 'OSRM · ruta de referencia, sin tráfico ni tarifas'
-      : 'Pendiente de consulta'
+    : 'Sin clave configurada · OSRM usa ruta orientativa'
   const matchesSource = (text, status = 'all') => {
     const query = sourceSearch.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es')
     const searchable = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es')
@@ -1446,7 +1825,7 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
           <button className="sources-back" onClick={onBack} aria-label="Cerrar fuentes y volver al observatorio">
             <X size={16} /> Volver al observatorio
           </button>
-          <button onClick={onRefresh} disabled={market.loading || climate.loading || requirements.loading || exchange.loading || mappedMarkets.loading}>
+          <button onClick={() => { onRefresh(); refreshExportedData() }} disabled={market.loading || climate.loading || requirements.loading || exchange.loading || mappedMarkets.loading}>
             <RefreshCw size={16} /> {market.loading || climate.loading || requirements.loading || exchange.loading || mappedMarkets.loading ? 'Consultando' : 'Actualizar fuentes'}
           </button>
         </div>
@@ -1478,6 +1857,151 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
         )}
       </div>
 
+      <section className="current-location-card" aria-label="Ubicación actual">
+        <div>
+          <span>UBICACIÓN ACTUAL</span>
+          <strong>{currentLocation.label}</strong>
+          <small>{currentLocation.latitude.toFixed(4)}, {currentLocation.longitude.toFixed(4)}</small>
+        </div>
+        <span className="source-state">{currentLocation.status || 'Coordenada de referencia activa'}</span>
+      </section>
+
+      <section id="crop-price-history" className="data-panel crop-price-history">
+        <div className="data-panel-heading">
+          <div>
+            <span>HISTÓRICO CURADO Y PROYECCIÓN</span>
+            <h2>Precios agrícolas · referencia FAOSTAT</h2>
+          </div>
+          <div className="price-chart-selectors">
+            <label>
+              Cultivo
+              <select value={priceChartCrop} onChange={(event) => setPriceChartCrop(event.target.value)}>
+                {crops.map(({ name }) => <option key={name}>{name}</option>)}
+              </select>
+            </label>
+            <div className="price-location-reference">
+              <span>Ubicación marcada · referencia automática</span>
+              <strong>{priceChartLocationReference.description}</strong>
+              <small>{currentLocation.label} · {currentLocation.latitude.toFixed(4)}, {currentLocation.longitude.toFixed(4)}</small>
+            </div>
+          </div>
+        </div>
+        {priceChartSeries ? (
+          <>
+            <div className="price-chart-meta">
+              <span>{priceChartSeries.cobertura.periodos_disponibles} {priceChartSeries.frecuencia === 'anual' ? 'años' : 'meses'} · {priceChartSeries.cobertura.inicio} a {priceChartSeries.cobertura.fin}</span>
+              <span>{priceChartSeries.cobertura.cinco_anios_completos
+                ? '5 años consecutivos reportados'
+                : 'Hay años faltantes; los huecos no se presentan como observaciones'}</span>
+              <span>{priceChartSeries.moneda}/{priceChartSeries.unidad}</span>
+              <span>{priceChartSeries.fuente} · {priceChartSeries.detalle_region} · {priceChartSeries.licencia}</span>
+              <span>{priceChartSeries.item_fuente} · {priceChartSeries.tipo_coincidencia}</span>
+              {priceChartSeries.metodo_agregacion && <span>{priceChartSeries.metodo_agregacion}</span>}
+              <a href={priceChartSeries.fuente_url} target="_blank" rel="noreferrer">Dataset FAOSTAT</a>
+            </div>
+            {priceChartRows.some((point) => Number.isFinite(point.historico) || Number.isFinite(point.noOficial)) ? (
+              <>
+                <div className="price-summary-card" aria-label="Resumen de precio y predicción">
+                    <div>
+                      <span>Último cierre reportado</span>
+                      <strong>{latestReportedQuarter
+                        ? formatPricePerKg(latestReportedQuarter.historico, exchange.rate?.mxnToUsd)
+                        : 'No disponible'}</strong>
+                      <small>{latestReportedQuarter?.periodo ?? 'Sin trimestre reportado'} · FAOSTAT</small>
+                    </div>
+                    <div>
+                      <span>Precio estimado 2027-T4 (No oficial)</span>
+                      <strong>{price2027Quarter
+                        ? formatPricePerKg(price2027Quarter.noOficial, exchange.rate?.mxnToUsd)
+                        : 'Sin predicción disponible'}</strong>
+                      <small>Estimación trimestral · intervalo aproximado del 95%</small>
+                    </div>
+                    <div>
+                      <span>Variación esperada (%)</span>
+                      <strong>{expectedVariationPct === null
+                        ? 'No disponible'
+                        : `${expectedVariationPct >= 0 ? '+' : ''}${expectedVariationPct.toFixed(2)}%`}</strong>
+                      <small>Respecto al último dato reportado</small>
+                    </div>
+                </div>
+                <div className="price-chart-legend" aria-label="Leyenda del gráfico">
+                  <span><i className="reported" /> Histórico reportado · FAOSTAT ({priceChartIsAnnual ? `cierres T4 hasta ${latestReportedQuarter?.periodo ?? 'sin datos'}` : 'datos agregados por trimestre'})</span>
+                  <span><i className="estimated" /> Trimestres interpolados y proyección (No oficial)</span>
+                </div>
+                <p className="price-chart-empty">
+                  {priceChartIsAnnual
+                    ? 'FAOSTAT reporta precios anuales: sus cierres se muestran en T4; los demás trimestres interpolados y la proyección futura son estimaciones no oficiales.'
+                    : 'Las observaciones mensuales o trimestrales se agregan por trimestre; las proyecciones futuras se marcan como estimaciones no oficiales.'}
+                  {' '}La banda sombreada representa el intervalo estimado del 95%.
+                </p>
+                <div className="price-chart">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={priceChartRows} margin={{ top: 10, right: 24, left: 8, bottom: 4 }}>
+                      <CartesianGrid stroke="#DCE1DE" strokeDasharray="3 3" />
+                      <XAxis
+                        dataKey="periodo"
+                        interval={0}
+                        tick={{ fill: '#636E68', fontSize: 9 }}
+                        tickFormatter={(value, index) => String(value).endsWith('-T1') || index === priceChartRows.length - 1 ? value : ''}
+                      />
+                      <YAxis
+                        width={76}
+                        tick={{ fill: '#636E68', fontSize: 10 }}
+                        tickFormatter={(value) => Number(value).toFixed(2)}
+                        label={{ value: 'USD / kg', angle: -90, position: 'insideLeft', fill: '#636E68', fontSize: 10 }}
+                      />
+                      <ChartTooltip content={<PriceChartTooltip exchangeRate={exchange.rate?.mxnToUsd} />} />
+                      <Area type="monotone" dataKey="inferior" stackId="intervalo" name="Banda predictiva 95%" stroke="none" fill="transparent" />
+                      <Area type="monotone" dataKey="incertidumbre" stackId="intervalo" name="Banda predictiva 95%" stroke="none" fill="#BDD0C5" fillOpacity={0.45} />
+                      <Line type="monotone" dataKey="historico" name="Histórico reportado · FAOSTAT" stroke="#173528" strokeWidth={2} dot={{ r: 3, fill: '#173528', stroke: '#FFFFFF' }} activeDot={{ r: 5 }} connectNulls={false} />
+                      <Line type="monotone" dataKey="noOficial" name="Interpolación / proyección (No oficial)" stroke="#6B7A72" strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} />
+                      <Line type="monotone" dataKey="inferior" name="Límite inferior 95%" stroke="#9AA69F" strokeDasharray="2 4" dot={false} />
+                      <Line type="monotone" dataKey="superior" name="Límite superior 95%" stroke="#9AA69F" strokeDasharray="2 4" dot={false} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </>
+            ) : (
+              <p className="price-chart-empty">No hay observaciones FAOSTAT entre 2016 y 2026 para graficar esta combinación; no se generan cifras sintéticas.</p>
+            )}
+          </>
+        ) : (
+          <p className="price-chart-empty">
+          {priceChartRegion === 'Sin cobertura'
+            ? 'No hay cobertura FAOSTAT asociable a estas coordenadas; no se asigna un país ni se inventa una serie.'
+            : priceCropStatus?.sin_item_directo
+              ? `FAOSTAT no ofrece una partida directa para ${priceChartCrop}; no se usa un cultivo sustituto.`
+              : priceCropStatus
+                ? `FAOSTAT no reporta precios para ${priceChartCrop} en ${priceChartCountry || priceChartRegion}.`
+                : pipelineData?.precios_cultivos?.nota ?? 'No hay históricos de precios en Capa Oro para esta combinación. No se estiman valores sin datos.'}
+          </p>
+        )}
+      <p className="price-chart-disclaimer">
+        El histórico son precios reportados por FAOSTAT al productor, en USD/tonelada y a escala nacional; no son cotizaciones locales. Solo el puente estimado y la predicción futura se marcan No oficial. FAOSTAT requiere atribución y restringe promocionar productos o servicios con estos datos.
+      </p>
+      {pipelineData?.precios_cultivos?.catalogo?.length > 0 && (
+        <div className="price-series-coverage" aria-label="Cobertura de las 21 categorías de cultivos">
+          {pipelineData.precios_cultivos.catalogo.map((item) => (
+            <button
+              type="button"
+              key={item.cultivo}
+              className="price-coverage-button"
+              aria-pressed={priceChartCrop === item.cultivo}
+              onClick={() => {
+                setPriceChartCrop(item.cultivo)
+                document.getElementById('crop-price-history')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }}
+            >
+              <strong>{item.cultivo}</strong>
+              <span>{item.sin_item_directo
+                ? 'Sin partida FAOSTAT directa'
+                : `${item.paises_con_datos?.length ?? 0} países · ${item.mapeos?.[0]?.tipo_coincidencia ?? 'partida FAOSTAT'}`}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      </section>
+
       <div className="source-cards">
         <article hidden={!matchesSource('capa oro pipeline datos procesados calidad linaje', pipelineData ? 'available' : 'pending')}>
           <div className="source-icon weather"><Database size={22} /></div>
@@ -1488,12 +2012,26 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
           </div>
           <div className={`source-state ${pipelineData ? '' : 'demo'}`}>
             <i /> {pipelineData
-              ? `${pipelineData.municipios?.length ?? 0} municipios · ${pipelineData.periodo?.inicio ?? 'inicio'} a ${pipelineData.periodo?.fin ?? 'fin'}`
+              ? `Dataset activo · ${pipelineData.municipios?.length ?? 0} municipios · ${pipelineData.periodo?.inicio ?? 'inicio'} a ${pipelineData.periodo?.fin ?? 'fin'}`
               : 'Dato no disponible · ejecución pendiente'}
           </div>
           {pipelineData?.linaje?.fallos !== undefined && (
             <small className="source-card-note">Linaje: {pipelineData.linaje.fallos} fallos · {pipelineData.linaje.valores_revisados ?? 0} valores revisados.</small>
           )}
+        </article>
+        <article hidden={!matchesSource('FAOSTAT precios productores dataset historico', pipelineData?.precios_cultivos?.series?.length ? 'available' : 'pending')}>
+          <div className="source-icon market"><Database size={22} /></div>
+          <div>
+            <span>PRECIOS AGRÍCOLAS</span>
+            <h3>FAOSTAT · precios al productor</h3>
+            <a href="https://www.fao.org/faostat/en/#data/PP" target="_blank" rel="noreferrer">Dataset y documentación</a>
+          </div>
+          <div className={`source-state ${pipelineData?.precios_cultivos?.series?.length ? '' : 'demo'}`}>
+            <i /> {pipelineData?.precios_cultivos?.series?.length
+              ? `Dataset cargado · ${pipelineData.precios_cultivos.series.length} series`
+              : 'Dataset local no disponible'}
+          </div>
+          <small className="source-card-note">Valores reportados por FAOSTAT a escala nacional en USD/tonelada; no son cotizaciones municipales. Los puentes y proyecciones se identifican como no oficiales.</small>
         </article>
         <article hidden={!matchesSource('E1 pronostico serie tiempo ADF descomposicion modelos intervalos', analyticalData.e1 ? 'available' : 'pending')}>
           <div className="source-icon weather"><Activity size={22} /></div>
@@ -1509,7 +2047,7 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
           </div>
           {analyticalData.e1 && (
             <small className="source-card-note">
-              ADF, ACF/PACF, descomposición y 4 modelos registrados por municipio. Los intervalos son aproximados y no sustituyen validación local.
+              ADF, ACF/PACF, descomposición y 4 modelos por municipio. El MAPE puede crecer mucho si la precipitación real está cerca de cero; interprétalo junto con MAE y RMSE.
             </small>
           )}
         </article>
@@ -1530,6 +2068,17 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
           {analyticalData.e2?.advertencia && (
             <small className="source-card-note">{analyticalData.e2.advertencia}</small>
           )}
+          {analyticalData.e2 && analysisSampleNote(analyticalData.e2.n_observaciones) && (
+            <small className="source-card-note">{analysisSampleNote(analyticalData.e2.n_observaciones)}</small>
+          )}
+          {analyticalData.e2?.anova_tipo_2 && (
+            <small className="source-card-note">
+              p ANOVA — municipio: {formatPValue(analyticalData.e2.anova_tipo_2['C(municipio)']?.p_valor)} ·
+              temporada: {formatPValue(analyticalData.e2.anova_tipo_2['C(temporada_mensual)']?.p_valor)} ·
+              interacción: {formatPValue(analyticalData.e2.anova_tipo_2['C(municipio):C(temporada_mensual)']?.p_valor)} ·
+              Shapiro residuos: {formatPValue(analyticalData.e2.supuestos?.shapiro_residuos?.p_valor)}.
+            </small>
+          )}
         </article>
         <article hidden={!matchesSource('E3 PCA MANOVA Mahalanobis Mardia componente multivariado', analyticalData.e3 ? 'available' : 'pending')}>
           <div className="source-icon weather"><Activity size={22} /></div>
@@ -1547,6 +2096,17 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
           </div>
           {analyticalData.e3?.normalidad_multivariada && (
             <small className="source-card-note">{analyticalData.e3.normalidad_multivariada.estado}</small>
+          )}
+          {analyticalData.e3 && analysisSampleNote(analyticalData.e3.n_observaciones) && (
+            <small className="source-card-note">{analysisSampleNote(analyticalData.e3.n_observaciones)}</small>
+          )}
+          {analyticalData.e3?.manova && (
+            <small className="source-card-note">
+              MANOVA — Wilks Λ: {analyticalData.e3.manova.wilks?.Value === 0
+                ? 'no resoluble en el JSON'
+                : analyticalData.e3.manova.wilks?.Value?.toFixed(6) ?? 'no disponible'} (p {formatPValue(analyticalData.e3.manova.wilks?.['Pr > F'] ?? NaN)}) ·
+              Pillai V: {analyticalData.e3.manova.pillai?.Value?.toFixed(6) ?? 'no disponible'} (p {formatPValue(analyticalData.e3.manova.pillai?.['Pr > F'] ?? NaN)}).
+            </small>
           )}
         </article>
         <article hidden={!matchesSource('calidad PSP disponibilidad MTBF MTTR linaje cobertura', pipelineData ? 'available' : 'pending')}>
@@ -1569,7 +2129,7 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
             </small>
           )}
         </article>
-        <article hidden={!matchesSource('condiciones actuales Open-Meteo Forecast API clima', climateSources.current?.connected ? 'available' : 'pending')}>
+        <article hidden={!matchesSource('condiciones actuales Open-Meteo Forecast API clima', ['connected', 'cache'].includes(climateSources.current?.status) ? 'available' : 'pending')}>
           <div className="source-icon weather"><CloudSun size={22} /></div>
           <div>
             <span>CONDICIONES ACTUALES</span>
@@ -1579,21 +2139,21 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
           <div className={`source-state ${climateSources.current?.connected ? '' : 'demo'}`}>
             <i /> {sourceState(climateSources.current, climate.loading)}
           </div>
-          {climateSources.current?.error && <small className="source-card-error">{climateSources.current.error}</small>}
+          {climateSources.current?.error && <small className={climateSources.current.status === 'cache' ? 'source-card-note' : 'source-card-error'}>{climateSources.current.error}</small>}
         </article>
-        <article hidden={!matchesSource('pronostico estacional Open-Meteo ECMWF clima', climateSources.seasonal?.connected ? 'available' : 'pending')}>
+        <article hidden={!matchesSource('pronostico rapido 7 dias Open-Meteo clima', ['connected', 'cache'].includes(climateSources.quickForecast?.status) ? 'available' : 'pending')}>
           <div className="source-icon weather"><Activity size={22} /></div>
           <div>
-            <span>PRONÓSTICO ESTACIONAL</span>
-            <h3>Open-Meteo · ECMWF</h3>
-            <a href="https://open-meteo.com/en/docs/seasonal-forecast-api" target="_blank" rel="noreferrer">Documentación</a>
+            <span>PRONÓSTICO RÁPIDO</span>
+            <h3>Open-Meteo · 7 días</h3>
+            <a href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">Documentación</a>
           </div>
-          <div className={`source-state ${climateSources.seasonal?.connected ? '' : 'demo'}`}>
-            <i /> {sourceState(climateSources.seasonal, climate.loading)}
+          <div className={`source-state ${climateSources.quickForecast?.connected ? '' : 'demo'}`}>
+            <i /> {sourceState(climateSources.quickForecast, climate.loading)}
           </div>
-          {climateSources.seasonal?.error && <small className="source-card-error">{climateSources.seasonal.error}</small>}
+          {climateSources.quickForecast?.error && <small className="source-card-note">{climateSources.quickForecast.error}</small>}
         </article>
-        <article hidden={!matchesSource('historico reanalisis Open-Meteo Historical Weather clima', climateSources.historical?.connected ? 'available' : 'pending')}>
+        <article hidden={!matchesSource('historico reanalisis Open-Meteo Historical Weather clima', ['connected', 'cache'].includes(climateSources.historical?.status) ? 'available' : 'pending')}>
           <div className="source-icon weather"><Activity size={22} /></div>
           <div>
             <span>HISTÓRICO / REANÁLISIS</span>
@@ -1603,40 +2163,45 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
           <div className={`source-state ${climateSources.historical?.connected ? '' : 'demo'}`}>
             <i /> {sourceState(climateSources.historical, climate.loading)}
           </div>
-          {climateSources.historical?.error && <small className="source-card-error">{climateSources.historical.error}</small>}
+          {climateSources.historical?.error && <small className={climateSources.historical.status === 'cache' ? 'source-card-note' : 'source-card-error'}>{climateSources.historical.error}</small>}
         </article>
-        <article hidden={!matchesSource('rangos agronomicos FAO ECOCROP cultivos', requirements.data ? 'available' : 'pending')}>
+        <article hidden={!matchesSource('rangos agronomicos FAO ECOCROP cultivos', requirements.data || localECOCROPCrops ? 'available' : 'pending')}>
           <div className="source-icon weather"><Leaf size={22} /></div>
           <div>
             <span>RANGOS AGRONÓMICOS</span>
             <h3>{requirements.data?.source.name ?? 'FAO ECOCROP / guías técnicas'}</h3>
             <a href={requirements.data?.source.url ?? 'https://ecocrop.review.fao.org/ecocrop/srv/en/home'} target="_blank" rel="noreferrer">Fuente de referencia</a>
           </div>
-          <div className={`source-state ${requirements.data ? '' : 'demo'}`}>
-            <i /> {requirements.loading
-              ? 'Consultando API'
-              : requirements.data
-                ? `Rangos conectados · ${formatSourceDate(requirements.data.updatedAt)}`
-                : requirements.isConfigured ? 'Rangos orientativos locales visibles · API sin datos válidos' : 'Rangos orientativos locales visibles · API pendiente'}
+          <div className={`source-state ${requirements.data || localECOCROPCrops ? '' : 'demo'}`}>
+            <i /> {requirements.data
+              ? `Dataset activo · ${formatSourceDate(requirements.data.updatedAt)}`
+              : localECOCROPCrops
+                ? `Dataset local orientativo · ${localECOCROPCrops} cultivos${requirements.loading ? ' · actualización opcional en curso' : ''}`
+                : requirements.isConfigured ? 'Dataset no disponible · API sin datos válidos' : 'Sin datos locales ni API configurada'}
           </div>
-          {requirements.error && <small className="source-card-error">{requirements.error}</small>}
+          {requirements.error && localECOCROPCrops > 0 && <small className="source-card-note">La consulta opcional no respondió; se conserva el catálogo local orientativo.</small>}
+          {requirements.error && !localECOCROPCrops && <small className="source-card-error">{requirements.error}</small>}
           <small className="source-card-note">Sin API conectada se usan rangos ilustrativos locales, no oficiales ni verificados. La puntuación compara temperatura y humedad de Open-Meteo y no certifica aptitud productiva ni rendimiento.</small>
         </article>
-        <article hidden={!matchesSource('ubicaciones mercados OpenStreetMap Overpass geoespacial', mappedMarkets.error ? 'pending' : 'available')}>
+        <article hidden={!matchesSource('ubicaciones mercados OpenStreetMap Overpass geoespacial', mappedMarkets.status === 'fallback' ? 'pending' : 'available')}>
           <div className="source-icon market"><MapPin size={22} /></div>
           <div>
             <span>UBICACIONES DE MERCADOS</span>
             <h3>OpenStreetMap / Overpass API</h3>
             <a href="https://wiki.openstreetmap.org/wiki/Overpass_API" target="_blank" rel="noreferrer">API · licencia ODbL</a>
           </div>
-          <div className={`source-state ${mappedMarkets.error ? 'demo' : ''}`}>
-            <i /> {mappedMarkets.loading
-              ? 'Consultando Overpass'
-              : mappedMarkets.error
-                ? 'Error al consultar'
-                : `${mappedMarkets.locations.length} ubicaciones mapeadas en el área`}
+          <div className={`source-state ${mappedMarkets.status === 'fallback' || mappedMarkets.status === 'cache' ? 'demo' : ''}`}>
+            <i /> {mappedMarkets.loading && mappedMarkets.locations.length
+              ? `${mappedMarkets.locations.length} ubicaciones en caché · actualizando`
+              : mappedMarkets.loading
+                ? 'Consultando Overpass'
+                : mappedMarkets.status === 'fallback'
+                ? `Respaldo local · ${localReferenceCount} puntos orientativos`
+                : mappedMarkets.status === 'cache'
+                  ? `${mappedMarkets.locations.length} ubicaciones · caché local`
+                  : `${mappedMarkets.locations.length} ubicaciones mapeadas en el área`}
           </div>
-          {mappedMarkets.error && <small className="source-card-error">{mappedMarkets.error}</small>}
+          {mappedMarkets.warning && <small className="source-card-note">{mappedMarkets.warning}</small>}
           <small className="source-card-note">Un punto mapeado no confirma un comprador, la compra del cultivo ni sus condiciones. Overpass es una API pública de bajo volumen; su robots.txt indica Disallow: /api/. Antes de un despliegue público, confirma la política y el volumen permitido.</small>
         </article>
         <article hidden={!matchesSource('conversion referencia Frankfurter MXN USD cambio', exchange.rate ? 'available' : 'pending')}>
@@ -1646,13 +2211,14 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
             <h3>Frankfurter · MXN/USD</h3>
             <a href="https://frankfurter.dev/" target="_blank" rel="noreferrer">Documentación y proveedores</a>
           </div>
-          <div className={`source-state ${exchange.rate ? '' : 'demo'}`}>
-            <i /> {exchange.loading
-              ? 'Consultando tipo de cambio'
-              : exchange.rate
-                ? `Referencia ${exchange.rate.date}`
-                : 'Conversión no disponible'}
+          <div className={`source-state ${exchange.status === 'cache' || !exchange.rate ? 'demo' : ''}`}>
+            <i /> {exchange.rate
+              ? exchange.status === 'cache'
+                ? `Dataset cargado · caché local · ${exchange.rate.date}`
+                : `Activo · referencia ${exchange.rate.date}`
+              : exchange.loading ? 'Consultando tipo de cambio' : 'Conversión no disponible'}
           </div>
+          {exchange.warning && <small className="source-card-note">{exchange.warning}</small>}
           {exchange.error && <small className="source-card-error">{exchange.error}</small>}
         </article>
         <article hidden={!matchesSource('referencias mayoristas oficiales SNIIM USDA precios mercado', market.connected ? 'available' : 'pending')}>
@@ -1667,7 +2233,9 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
           <div className={`source-state ${market.connected ? '' : 'demo'}`}>
             <i /> {market.connected
               ? 'Datos entregados por API de mercado'
-              : 'Precios orientativos locales visibles · API pendiente'}
+              : market.isConfigured
+                ? 'API configurada · sin datos válidos; catálogo local visible'
+                : 'Sin clave configurada (usando catálogo local)'}
           </div>
           <small className="source-card-note">El catálogo local es ilustrativo y no procede de SNIIM ni USDA. Cotizaciones de API se distinguen de las referencias y no equivalen a ofertas directas al agricultor.</small>
         </article>
@@ -1681,7 +2249,9 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
           <div className={`source-state ${market.connected ? '' : 'demo'}`}>
             <i /> {market.connected
               ? 'API conectada · fuente declarada'
-              : market.isConfigured ? 'Referencias locales visibles · API sin datos válidos' : 'Referencias locales visibles · API pendiente'}
+              : market.isConfigured
+                ? 'API configurada · sin datos válidos; catálogo local visible'
+                : 'Sin clave configurada (usando catálogo local)'}
           </div>
         </article>
         <article hidden={!matchesSource('rutas trafico casetas TollGuru OSRM', routeResult?.mode === 'api' ? 'available' : 'pending')}>
@@ -1697,7 +2267,7 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
             <i /> {routeSourceLabel}
           </div>
           {routeResult?.mode === 'simulation' && (
-            <small className="source-card-error">{routeResult.fallbackNotice}</small>
+            <small className="source-card-note">{routeResult.fallbackNotice}</small>
           )}
         </article>
       </div>
@@ -1744,7 +2314,7 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
                   </td>
                   <td>{record.isReferenceOnly ? 'No aplica · valor ilustrativo' : formatSourceDate(record.updatedAt)}</td>
                   <td><span className={`table-status ${record.isReferenceOnly ? 'reference-status' : ''}`}>
-                    {record.isReferenceOnly ? 'Orientativo · no oficial' : 'API conectada'}
+                    {record.isReferenceOnly ? 'Orientativo · no oficial' : 'API conectada · no oficial'}
                   </span></td>
                 </tr>
               ))}
@@ -1767,8 +2337,7 @@ function SourcesView({ market, climate, requirements, mappedMarkets, exchange, c
         Atribución: datos meteorológicos de <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>
         {' '}bajo <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>;
         {' '}la API gratuita es solo para uso no comercial. Las condiciones actuales son del modelo, no de una estación.
-        {' '}El pronóstico estacional se basa en ECMWF
-        (~36 km, sin corrección de sesgo). Mapa: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>.
+        {' '}El pronóstico de 7 días es una salida de modelo y no una observación de estación. Mapa: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>.
         {' '}Los puntos de mercados consultados en Overpass son datos ODbL y no verifican compradores. Las tasas de Frankfurter son de referencia, no tasas de operación intradía.
         {' '}Las rutas provienen de TollGuru cuando la API está conectada; OSRM solo aporta geometría/tiempo estimado,
         sin tarifas ni tráfico en el modo de respaldo.

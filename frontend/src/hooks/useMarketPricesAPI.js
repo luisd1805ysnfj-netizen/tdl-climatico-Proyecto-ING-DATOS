@@ -3,6 +3,85 @@ import { crops } from '../data/agtechData'
 
 const cropNames = new Set(crops.map(({ name }) => name))
 const unavailableMessage = 'Dato no disponible / Pendiente de conexión a API oficial'
+const CACHE_TTL_MS = 5 * 60 * 1000
+const MIN_REQUEST_GAP_MS = 15 * 1000
+const priceCache = new Map()
+const inFlightRequests = new Map()
+const lastRequestAt = new Map()
+const retryAfterAt = new Map()
+
+function cacheKey(endpoint) {
+  let hash = 2166136261
+  for (let index = 0; index < endpoint.length; index += 1) {
+    hash = Math.imul(hash ^ endpoint.charCodeAt(index), 16777619)
+  }
+  return `tdl-market-prices-v1-${(hash >>> 0).toString(16)}`
+}
+
+function readPriceCache(key) {
+  const cached = priceCache.get(key)
+  if (cached?.expiresAt > Date.now()) return cached.payload
+  if (typeof window === 'undefined') return null
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(key) ?? 'null')
+    if (stored?.expiresAt > Date.now() && stored.payload) {
+      priceCache.set(key, stored)
+      return stored.payload
+    }
+  } catch {
+    try {
+      window.localStorage.removeItem(key)
+    } catch {
+      return null
+    }
+  }
+  return null
+}
+
+function writePriceCache(key, payload) {
+  const entry = { expiresAt: Date.now() + CACHE_TTL_MS, payload }
+  priceCache.set(key, entry)
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(entry))
+    } catch {
+      return
+    }
+  }
+}
+
+async function requestPricePayload(endpoint, url) {
+  const key = cacheKey(endpoint)
+  const existing = inFlightRequests.get(key)
+  if (existing) return existing
+  const retryAt = retryAfterAt.get(key) ?? 0
+  if (retryAt > Date.now()) {
+    throw new Error(`La API de precios está limitada temporalmente; reintente después de ${new Date(retryAt).toLocaleTimeString()}.`)
+  }
+  const waitUntil = (lastRequestAt.get(key) ?? 0) + MIN_REQUEST_GAP_MS
+  const request = (async () => {
+    const delay = Math.max(0, waitUntil - Date.now())
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+    lastRequestAt.set(key, Date.now())
+    const response = await fetch(url)
+    if (response.status === 429) {
+      const retryAfter = response.headers.get('Retry-After')
+      const retryDate = retryAfter && Number.isFinite(Number(retryAfter))
+        ? Date.now() + Number(retryAfter) * 1000
+        : retryAfter ? Date.parse(retryAfter) : NaN
+      retryAfterAt.set(key, Number.isFinite(retryDate) ? retryDate : Date.now() + 60_000)
+      throw new Error('La API limitó las consultas (HTTP 429); se respetará el tiempo de espera indicado.')
+    }
+    if (!response.ok) throw new Error(`La API de precios respondió HTTP ${response.status}`)
+    return response.json()
+  })()
+  inFlightRequests.set(key, request)
+  try {
+    return await request
+  } finally {
+    if (inFlightRequests.get(key) === request) inFlightRequests.delete(key)
+  }
+}
 
 function parseTimestamp(value, label) {
   if (typeof value !== 'string' ||
@@ -142,20 +221,21 @@ export function useMarketPricesAPI() {
 
   const refresh = useCallback(async () => {
     if (!endpoint) return
-    requestController.current?.abort()
     const controller = new AbortController()
     requestController.current = controller
     setError('')
     setLoading(true)
     try {
-      const response = await fetch(getPricesEndpoint(endpoint), { signal: controller.signal })
-      if (!response.ok) throw new Error(`La API de precios respondió HTTP ${response.status}`)
-      const payload = await response.json()
+      const url = getPricesEndpoint(endpoint)
+      const key = cacheKey(endpoint)
+      const cachedPayload = readPriceCache(key)
+      const payload = cachedPayload ?? await requestPricePayload(endpoint, url)
       const sourceInfo = validateSource(payload.source)
       const updatedAt = parseTimestamp(payload.updatedAt, 'updatedAt')
       const apiPrices = normalizeQuotes(payload.prices ?? {}, updatedAt)
       const apiBuyers = normalizeBuyers(payload.buyers, sourceInfo, updatedAt)
       if (controller.signal.aborted) return
+      if (!cachedPayload) writePriceCache(key, payload)
 
       setPrices(apiPrices)
       setBuyers(apiBuyers)

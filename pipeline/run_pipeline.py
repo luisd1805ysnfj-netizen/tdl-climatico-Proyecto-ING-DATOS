@@ -16,6 +16,7 @@ from . import integracion as integ
 from . import limpieza as lim
 from . import oro
 from . import puerta_calidad as puerta
+from . import precios
 
 
 def _contexto_agricola(dir_bronce, dir_plata, dir_oro, dir_cuarentena, log):
@@ -93,6 +94,9 @@ def ejecutar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None,
     if rep_linaje["fallos"]:
         raise RuntimeError(f"Linaje roto: {rep_linaje['detalle_fallos'][:3]}")
 
+    reporte_precios = precios.procesar(
+        dir_bronce, dir_plata, dir_oro, dir_cuarentena, log=log,
+    )
     reporte = {
         "ejecutado": datetime.now().isoformat(timespec="seconds"),
         "bronce_registros": len(crudo),
@@ -108,6 +112,7 @@ def ejecutar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None,
         "reduccion_pct": round(100 * (1 - len(mensual) / len(diario)), 2),
         "linaje": {k: v for k, v in rep_linaje.items() if k != "detalle_fallos"},
         "osm": ({"poligonos": osm["poligonos"], "cuarentena": osm["cuarentena"]} if osm else None),
+        "precios_cultivos": reporte_precios,
     }
     (dir_plata / "reporte_puerta_calidad.json").write_text(
         json.dumps(reporte, indent=2, ensure_ascii=False, default=str), encoding="utf-8")

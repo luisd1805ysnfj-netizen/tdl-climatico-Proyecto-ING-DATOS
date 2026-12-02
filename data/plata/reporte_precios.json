@@ -1,0 +1,712 @@
+{
+  "estado": "disponible",
+  "captura": {
+    "estado": "capturado",
+    "archivo_bruto": "C:\\Users\\luisd\\OneDrive\\Desktop\\Trabajo_IA\\Proyecto-Armando_Monico\\tdl-climatico-Proyecto-ING-DATOS\\data\\bronce\\faostat\\2026\\12\\Prices_E_All_Data_Normalized_20261201.zip",
+    "archivo_normalizado": "C:\\Users\\luisd\\OneDrive\\Desktop\\Trabajo_IA\\Proyecto-Armando_Monico\\tdl-climatico-Proyecto-ING-DATOS\\data\\bronce\\precios_agricolas.csv",
+    "registros": 9818,
+    "periodo": [
+      1991,
+      2024
+    ]
+  },
+  "registros_bronce": 9818,
+  "registros_plata_oro": 9818,
+  "registros_cuarentena": 0,
+  "catalogo": [
+    {
+      "cultivo": "Zanahoria",
+      "mapeos": [
+        {
+          "item_faostat": "Carrots and turnips",
+          "tipo_coincidencia": "grupo combinado"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Antigua and Barbuda",
+        "Argentina",
+        "Barbados",
+        "Belize",
+        "Bolivia (Plurinational State of)",
+        "Canada",
+        "Chile",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "Grenada",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Panama",
+        "Paraguay",
+        "Peru",
+        "Saint Kitts and Nevis",
+        "Saint Lucia",
+        "Saint Vincent and the Grenadines",
+        "United States of America",
+        "Uruguay",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Cebolla",
+      "mapeos": [
+        {
+          "item_faostat": "Onions and shallots, dry (excluding dehydrated)",
+          "tipo_coincidencia": "grupo combinado"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Antigua and Barbuda",
+        "Argentina",
+        "Bolivia (Plurinational State of)",
+        "Brazil",
+        "Canada",
+        "Chile",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Honduras",
+        "Jamaica",
+        "Nicaragua",
+        "Panama",
+        "Paraguay",
+        "Peru",
+        "Saint Kitts and Nevis",
+        "United States of America",
+        "Uruguay",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Zarzamora",
+      "mapeos": [],
+      "sin_item_directo": true,
+      "paises_con_datos": []
+    },
+    {
+      "cultivo": "Maíz",
+      "mapeos": [
+        {
+          "item_faostat": "Maize (corn)",
+          "tipo_coincidencia": "categoría FAOSTAT"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Antigua and Barbuda",
+        "Argentina",
+        "Belize",
+        "Bolivia (Plurinational State of)",
+        "Brazil",
+        "Canada",
+        "Chile",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Grenada",
+        "Guatemala",
+        "Haiti",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Nicaragua",
+        "Panama",
+        "Paraguay",
+        "Peru",
+        "Saint Kitts and Nevis",
+        "Saint Lucia",
+        "Saint Vincent and the Grenadines",
+        "Suriname",
+        "Trinidad and Tobago",
+        "United States of America",
+        "Uruguay",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Tomate",
+      "mapeos": [
+        {
+          "item_faostat": "Tomatoes",
+          "tipo_coincidencia": "categoría FAOSTAT"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Antigua and Barbuda",
+        "Argentina",
+        "Barbados",
+        "Belize",
+        "Bolivia (Plurinational State of)",
+        "Brazil",
+        "Canada",
+        "Chile",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Grenada",
+        "Guyana",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Nicaragua",
+        "Panama",
+        "Paraguay",
+        "Peru",
+        "Saint Kitts and Nevis",
+        "Saint Lucia",
+        "Suriname",
+        "Trinidad and Tobago",
+        "United States of America",
+        "Uruguay",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Aguacate",
+      "mapeos": [
+        {
+          "item_faostat": "Avocados",
+          "tipo_coincidencia": "categoría FAOSTAT"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Bolivia (Plurinational State of)",
+        "Brazil",
+        "Chile",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Grenada",
+        "Guyana",
+        "Honduras",
+        "Mexico",
+        "Paraguay",
+        "Peru",
+        "Saint Lucia",
+        "Saint Vincent and the Grenadines",
+        "Suriname",
+        "United States of America",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Limón",
+      "mapeos": [
+        {
+          "item_faostat": "Lemons and limes",
+          "tipo_coincidencia": "grupo combinado"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Antigua and Barbuda",
+        "Argentina",
+        "Barbados",
+        "Bolivia (Plurinational State of)",
+        "Brazil",
+        "Chile",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Grenada",
+        "Guyana",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Paraguay",
+        "Peru",
+        "Saint Lucia",
+        "Saint Vincent and the Grenadines",
+        "Suriname",
+        "United States of America",
+        "Uruguay",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Fresa",
+      "mapeos": [
+        {
+          "item_faostat": "Strawberries",
+          "tipo_coincidencia": "categoría FAOSTAT"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Argentina",
+        "Bolivia (Plurinational State of)",
+        "Canada",
+        "Chile",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "Honduras",
+        "Mexico",
+        "Paraguay",
+        "Peru",
+        "United States of America",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Chile Jalapeño",
+      "mapeos": [
+        {
+          "item_faostat": "Chillies and peppers, green (Capsicum spp. and Pimenta spp.)",
+          "tipo_coincidencia": "proxy: chile verde genérico"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Antigua and Barbuda",
+        "Argentina",
+        "Barbados",
+        "Belize",
+        "Bolivia (Plurinational State of)",
+        "Canada",
+        "Chile",
+        "Colombia",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Guyana",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Panama",
+        "Paraguay",
+        "Peru",
+        "Saint Kitts and Nevis",
+        "Saint Vincent and the Grenadines",
+        "Suriname",
+        "Trinidad and Tobago",
+        "United States of America",
+        "Uruguay",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Papa",
+      "mapeos": [
+        {
+          "item_faostat": "Potatoes",
+          "tipo_coincidencia": "categoría FAOSTAT"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Argentina",
+        "Belize",
+        "Bolivia (Plurinational State of)",
+        "Brazil",
+        "Canada",
+        "Chile",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Nicaragua",
+        "Panama",
+        "Paraguay",
+        "Peru",
+        "United States of America",
+        "Uruguay",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Pepino",
+      "mapeos": [
+        {
+          "item_faostat": "Cucumbers and gherkins",
+          "tipo_coincidencia": "grupo combinado"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Antigua and Barbuda",
+        "Barbados",
+        "Belize",
+        "Bolivia (Plurinational State of)",
+        "Canada",
+        "Chile",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Grenada",
+        "Guyana",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Panama",
+        "Peru",
+        "Saint Kitts and Nevis",
+        "Saint Lucia",
+        "Suriname",
+        "Trinidad and Tobago",
+        "United States of America",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Brócoli",
+      "mapeos": [
+        {
+          "item_faostat": "Cauliflowers and broccoli",
+          "tipo_coincidencia": "grupo combinado"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Barbados",
+        "Bolivia (Plurinational State of)",
+        "Canada",
+        "Chile",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "Grenada",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Peru",
+        "Trinidad and Tobago",
+        "United States of America",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Mango",
+      "mapeos": [
+        {
+          "item_faostat": "Mangoes, guavas and mangosteens",
+          "tipo_coincidencia": "grupo combinado"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Antigua and Barbuda",
+        "Belize",
+        "Bolivia (Plurinational State of)",
+        "Brazil",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Grenada",
+        "Guyana",
+        "Honduras",
+        "Mexico",
+        "Peru",
+        "Saint Lucia",
+        "Saint Vincent and the Grenadines",
+        "Suriname",
+        "United States of America",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Plátano",
+      "mapeos": [
+        {
+          "item_faostat": "Plantains",
+          "tipo_coincidencia": "categoría FAOSTAT"
+        },
+        {
+          "item_faostat": "Plantains and cooking bananas",
+          "tipo_coincidencia": "proxy: plátanos y bananas de cocción"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Barbados",
+        "Belize",
+        "Bolivia (Plurinational State of)",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Grenada",
+        "Guyana",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Nicaragua",
+        "Panama",
+        "Peru",
+        "Saint Lucia",
+        "Saint Vincent and the Grenadines",
+        "Suriname",
+        "Trinidad and Tobago",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Calabacita",
+      "mapeos": [
+        {
+          "item_faostat": "Pumpkins, squash and gourds",
+          "tipo_coincidencia": "proxy: calabazas y cucurbitáceas"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Antigua and Barbuda",
+        "Argentina",
+        "Barbados",
+        "Belize",
+        "Bolivia (Plurinational State of)",
+        "Canada",
+        "Chile",
+        "Colombia",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Grenada",
+        "Guyana",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Paraguay",
+        "Peru",
+        "Saint Lucia",
+        "Saint Vincent and the Grenadines",
+        "Suriname",
+        "Trinidad and Tobago",
+        "United States of America",
+        "Uruguay",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Uva",
+      "mapeos": [
+        {
+          "item_faostat": "Grapes",
+          "tipo_coincidencia": "categoría FAOSTAT"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Argentina",
+        "Bolivia (Plurinational State of)",
+        "Brazil",
+        "Canada",
+        "Chile",
+        "Colombia",
+        "Ecuador",
+        "Mexico",
+        "Paraguay",
+        "Peru",
+        "United States of America",
+        "Uruguay",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Coco",
+      "mapeos": [
+        {
+          "item_faostat": "Coconuts, in shell",
+          "tipo_coincidencia": "categoría FAOSTAT"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Belize",
+        "Brazil",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Grenada",
+        "Guyana",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Panama",
+        "Peru",
+        "Saint Kitts and Nevis",
+        "Saint Lucia",
+        "Saint Vincent and the Grenadines",
+        "Suriname",
+        "Trinidad and Tobago",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Papaya",
+      "mapeos": [
+        {
+          "item_faostat": "Papayas",
+          "tipo_coincidencia": "categoría FAOSTAT"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Barbados",
+        "Belize",
+        "Bolivia (Plurinational State of)",
+        "Brazil",
+        "Chile",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Grenada",
+        "Guyana",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Panama",
+        "Paraguay",
+        "Peru",
+        "Saint Vincent and the Grenadines",
+        "Suriname",
+        "Trinidad and Tobago",
+        "United States of America",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Sandía",
+      "mapeos": [
+        {
+          "item_faostat": "Watermelons",
+          "tipo_coincidencia": "categoría FAOSTAT"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Argentina",
+        "Belize",
+        "Bolivia (Plurinational State of)",
+        "Brazil",
+        "Canada",
+        "Chile",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Grenada",
+        "Guyana",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Paraguay",
+        "Peru",
+        "Saint Kitts and Nevis",
+        "Saint Lucia",
+        "Suriname",
+        "Trinidad and Tobago",
+        "United States of America",
+        "Uruguay",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Melón",
+      "mapeos": [
+        {
+          "item_faostat": "Cantaloupes and other melons",
+          "tipo_coincidencia": "grupo combinado"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Antigua and Barbuda",
+        "Argentina",
+        "Barbados",
+        "Belize",
+        "Brazil",
+        "Canada",
+        "Chile",
+        "Colombia",
+        "Costa Rica",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Grenada",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Paraguay",
+        "Peru",
+        "Saint Lucia",
+        "United States of America",
+        "Uruguay",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    },
+    {
+      "cultivo": "Chile verde",
+      "mapeos": [
+        {
+          "item_faostat": "Chillies and peppers, green (Capsicum spp. and Pimenta spp.)",
+          "tipo_coincidencia": "categoría genérica; no identifica variedad"
+        }
+      ],
+      "sin_item_directo": false,
+      "paises_con_datos": [
+        "Antigua and Barbuda",
+        "Argentina",
+        "Barbados",
+        "Belize",
+        "Bolivia (Plurinational State of)",
+        "Canada",
+        "Chile",
+        "Colombia",
+        "Dominican Republic",
+        "Ecuador",
+        "El Salvador",
+        "Guyana",
+        "Honduras",
+        "Jamaica",
+        "Mexico",
+        "Panama",
+        "Paraguay",
+        "Peru",
+        "Saint Kitts and Nevis",
+        "Saint Vincent and the Grenadines",
+        "Suriname",
+        "Trinidad and Tobago",
+        "United States of America",
+        "Uruguay",
+        "Venezuela (Bolivarian Republic of)"
+      ]
+    }
+  ],
+  "periodo_faostat": [
+    1991,
+    2024
+  ]
+}

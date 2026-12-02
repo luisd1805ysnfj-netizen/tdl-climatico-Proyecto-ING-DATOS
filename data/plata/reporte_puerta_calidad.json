@@ -1,15 +1,15 @@
 {
-  "ejecutado": "2026-12-01T18:40:29",
-  "bronce_registros": 3516,
-  "duplicados_captura": 219,
+  "ejecutado": "2026-12-02T12:14:08",
+  "bronce_registros": 3600,
+  "duplicados_captura": 288,
   "puerta": {
-    "registros_recibidos": 3297,
-    "registros_aprobados": 3297,
+    "registros_recibidos": 3312,
+    "registros_aprobados": 3312,
     "registros_en_cuarentena": 0,
     "pct_rechazo": 0.0,
     "rechazos_por_regla": {}
   },
-  "cuarentena_total": 219,
+  "cuarentena_total": 288,
   "faltantes": [
     {
       "variable": "tmax_c",
@@ -47,20 +47,20 @@
     "viento_max_kmh": 0
   },
   "atipicos": {
-    "atipico_tmax_c": 32,
-    "atipico_tmin_c": 63,
-    "atipico_viento_max_kmh": 66,
-    "atipico_precip_mm": 61,
-    "atipico_multivariado": 33,
-    "atipico_cualquiera": 197
+    "atipico_tmax_c": 33,
+    "atipico_tmin_c": 68,
+    "atipico_viento_max_kmh": 65,
+    "atipico_precip_mm": 63,
+    "atipico_multivariado": 34,
+    "atipico_cualquiera": 203
   },
-  "plata_filas": 3297,
-  "oro_diario_filas": 3297,
+  "plata_filas": 3312,
+  "oro_diario_filas": 3312,
   "oro_mensual_filas": 111,
-  "reduccion_pct": 96.63,
+  "reduccion_pct": 96.65,
   "linaje": {
-    "valores_revisados": 13188,
-    "trazables": 13188,
+    "valores_revisados": 13248,
+    "trazables": 13248,
     "imputados": 0,
     "sin_dato": 0,
     "fallos": 0,
@@ -69,16 +69,7 @@
   "osm": null,
   "precios_cultivos": {
     "estado": "disponible",
-    "captura": {
-      "estado": "capturado",
-      "archivo_bruto": "C:\\Users\\luisd\\OneDrive\\Desktop\\Trabajo_IA\\Proyecto-Armando_Monico\\tdl-climatico-Proyecto-ING-DATOS\\data\\bronce\\faostat\\2026\\12\\Prices_E_All_Data_Normalized_20261201.zip",
-      "archivo_normalizado": "C:\\Users\\luisd\\OneDrive\\Desktop\\Trabajo_IA\\Proyecto-Armando_Monico\\tdl-climatico-Proyecto-ING-DATOS\\data\\bronce\\precios_agricolas.csv",
-      "registros": 9818,
-      "periodo": [
-        1991,
-        2024
-      ]
-    },
+    "captura": null,
     "registros_bronce": 9818,
     "registros_plata_oro": 9818,
     "registros_cuarentena": 0,

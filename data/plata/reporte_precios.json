@@ -1,15 +1,6 @@
 {
   "estado": "disponible",
-  "captura": {
-    "estado": "capturado",
-    "archivo_bruto": "C:\\Users\\luisd\\OneDrive\\Desktop\\Trabajo_IA\\Proyecto-Armando_Monico\\tdl-climatico-Proyecto-ING-DATOS\\data\\bronce\\faostat\\2026\\12\\Prices_E_All_Data_Normalized_20261201.zip",
-    "archivo_normalizado": "C:\\Users\\luisd\\OneDrive\\Desktop\\Trabajo_IA\\Proyecto-Armando_Monico\\tdl-climatico-Proyecto-ING-DATOS\\data\\bronce\\precios_agricolas.csv",
-    "registros": 9818,
-    "periodo": [
-      1991,
-      2024
-    ]
-  },
+  "captura": null,
   "registros_bronce": 9818,
   "registros_plata_oro": 9818,
   "registros_cuarentena": 0,

@@ -1,112 +1,111 @@
 {
-  "notice": "Catálogo local orientativo para demostración. Rangos, precios y mínimos no son datos oficiales ni ofertas reales; validar con fuentes y compradores antes de tomar decisiones.",
-  "priceBasis": "Precios MXN/USD independientes e ilustrativos por kg; no representan una conversión cambiaria ni una cotización de mercado.",
+  "notice": "Catálogo local orientativo para demostración. Rangos y mínimos son referencias no oficiales; validar con fuentes y compradores antes de tomar decisiones.",
   "deliveryTermsReference": "Referencia orientativa: producto fresco, limpio y clasificado; empaque, calidad, logística y precio final se confirman con cada comprador.",
   "crops": {
     "Zanahoria": {
       "requirements": { "temperatureC": { "min": 5, "optimum": 18, "max": 30 }, "humidityPercent": { "min": 40, "optimum": 65, "max": 85 } },
-      "pricesPerKg": { "MXN": 12, "USD": 0.65 },
-      "minimumOrderKg": 500
+      "minimumOrderKg": 500,
+      "commercialPresentation": "Kilogramo / caja variable; confirmar tamaño y empaque con la central."
     },
     "Cebolla": {
       "requirements": { "temperatureC": { "min": 7, "optimum": 20, "max": 32 }, "humidityPercent": { "min": 35, "optimum": 65, "max": 85 } },
-      "pricesPerKg": { "MXN": 18, "USD": 0.95 },
-      "minimumOrderKg": 500
+      "minimumOrderKg": 500,
+      "commercialPresentation": "Kilogramo / saco o malla variable; confirmar presentación con la central."
     },
     "Zarzamora": {
       "requirements": { "temperatureC": { "min": 8, "optimum": 20, "max": 30 }, "humidityPercent": { "min": 45, "optimum": 70, "max": 90 } },
-      "pricesPerKg": { "MXN": 80, "USD": 4.25 },
-      "minimumOrderKg": 100
+      "minimumOrderKg": 100,
+      "commercialPresentation": "Kilogramo / clamshell o caja refrigerada variable; confirmar empaque."
     },
     "Maíz": {
       "requirements": { "temperatureC": { "min": 10, "optimum": 25, "max": 35 }, "humidityPercent": { "min": 35, "optimum": 65, "max": 85 } },
-      "pricesPerKg": { "MXN": 9, "USD": 0.48 },
-      "minimumOrderKg": 1000
+      "minimumOrderKg": 1000,
+      "commercialPresentation": "Kilogramo / saco o tonelada; confirmar presentación comercial."
     },
     "Tomate": {
       "requirements": { "temperatureC": { "min": 10, "optimum": 23, "max": 32 }, "humidityPercent": { "min": 40, "optimum": 65, "max": 85 } },
-      "pricesPerKg": { "MXN": 20, "USD": 1.05 },
-      "minimumOrderKg": 300
+      "minimumOrderKg": 300,
+      "commercialPresentation": "Kilogramo / caja variable; confirmar tamaño y empaque con la central."
     },
     "Aguacate": {
       "requirements": { "temperatureC": { "min": 10, "optimum": 22, "max": 32 }, "humidityPercent": { "min": 45, "optimum": 70, "max": 90 } },
-      "pricesPerKg": { "MXN": 55, "USD": 2.90 },
-      "minimumOrderKg": 300
+      "minimumOrderKg": 300,
+      "commercialPresentation": "Kilogramo / caja variable; confirmar calibre y empaque con la central."
     },
     "Limón": {
       "requirements": { "temperatureC": { "min": 10, "optimum": 24, "max": 34 }, "humidityPercent": { "min": 40, "optimum": 70, "max": 90 } },
-      "pricesPerKg": { "MXN": 25, "USD": 1.30 },
-      "minimumOrderKg": 500
+      "minimumOrderKg": 500,
+      "commercialPresentation": "Kilogramo / caja o malla variable; confirmar empaque con la central."
     },
     "Fresa": {
       "requirements": { "temperatureC": { "min": 5, "optimum": 18, "max": 28 }, "humidityPercent": { "min": 45, "optimum": 70, "max": 90 } },
-      "pricesPerKg": { "MXN": 60, "USD": 3.20 },
-      "minimumOrderKg": 100
+      "minimumOrderKg": 100,
+      "commercialPresentation": "Kilogramo / caja refrigerada variable; confirmar empaque y manejo."
     },
     "Chile Jalapeño": {
       "requirements": { "temperatureC": { "min": 12, "optimum": 24, "max": 34 }, "humidityPercent": { "min": 40, "optimum": 65, "max": 85 } },
-      "pricesPerKg": { "MXN": 22, "USD": 1.15 },
-      "minimumOrderKg": 200
+      "minimumOrderKg": 200,
+      "commercialPresentation": "Kilogramo / caja o costal variable; confirmar presentación con la central."
     },
     "Papa": {
       "requirements": { "temperatureC": { "min": 5, "optimum": 18, "max": 28 }, "humidityPercent": { "min": 45, "optimum": 70, "max": 90 } },
-      "pricesPerKg": { "MXN": 18, "USD": 0.95 },
-      "minimumOrderKg": 500
+      "minimumOrderKg": 500,
+      "commercialPresentation": "Kilogramo / saco o malla variable; confirmar presentación con la central."
     },
     "Pepino": {
       "requirements": { "temperatureC": { "min": 15, "optimum": 25, "max": 35 }, "humidityPercent": { "min": 45, "optimum": 70, "max": 90 } },
-      "pricesPerKg": { "MXN": 14, "USD": 0.75 },
-      "minimumOrderKg": 300
+      "minimumOrderKg": 300,
+      "commercialPresentation": "Kilogramo / caja o reja variable; confirmar presentación con la central."
     },
     "Brócoli": {
       "requirements": { "temperatureC": { "min": 5, "optimum": 18, "max": 28 }, "humidityPercent": { "min": 45, "optimum": 70, "max": 90 } },
-      "pricesPerKg": { "MXN": 25, "USD": 1.30 },
-      "minimumOrderKg": 200
+      "minimumOrderKg": 200,
+      "commercialPresentation": "Kilogramo / caja variable; confirmar tamaño y empaque con la central."
     },
     "Mango": {
       "requirements": { "temperatureC": { "min": 15, "optimum": 27, "max": 38 }, "humidityPercent": { "min": 35, "optimum": 65, "max": 85 } },
-      "pricesPerKg": { "MXN": 24, "USD": 1.25 },
-      "minimumOrderKg": 500
+      "minimumOrderKg": 500,
+      "commercialPresentation": "Kilogramo / caja variable; confirmar variedad y empaque con la central."
     },
     "Plátano": {
       "requirements": { "temperatureC": { "min": 18, "optimum": 27, "max": 35 }, "humidityPercent": { "min": 55, "optimum": 75, "max": 95 } },
-      "pricesPerKg": { "MXN": 16, "USD": 0.85 },
-      "minimumOrderKg": 500
+      "minimumOrderKg": 500,
+      "commercialPresentation": "Kilogramo / caja o racimo; peso y empaque variables, confirmar con la central."
     },
     "Calabacita": {
       "requirements": { "temperatureC": { "min": 10, "optimum": 22, "max": 32 }, "humidityPercent": { "min": 40, "optimum": 65, "max": 85 } },
-      "pricesPerKg": { "MXN": 18, "USD": 0.95 },
-      "minimumOrderKg": 300
+      "minimumOrderKg": 300,
+      "commercialPresentation": "Kilogramo / caja o reja variable; confirmar presentación con la central."
     },
     "Uva": {
       "requirements": { "temperatureC": { "min": 10, "optimum": 24, "max": 36 }, "humidityPercent": { "min": 30, "optimum": 55, "max": 75 } },
-      "pricesPerKg": { "MXN": 50, "USD": 2.65 },
-      "minimumOrderKg": 300
+      "minimumOrderKg": 300,
+      "commercialPresentation": "Kilogramo / caja variable; confirmar calibre y empaque con la central."
     },
     "Coco": {
       "requirements": { "temperatureC": { "min": 20, "optimum": 27, "max": 35 }, "humidityPercent": { "min": 55, "optimum": 80, "max": 95 } },
-      "pricesPerKg": { "MXN": 20, "USD": 1.05 },
-      "minimumOrderKg": 500
+      "minimumOrderKg": 500,
+      "commercialPresentation": "Kilogramo / pieza o caja; peso y empaque variables, confirmar con la central."
     },
     "Papaya": {
       "requirements": { "temperatureC": { "min": 18, "optimum": 27, "max": 36 }, "humidityPercent": { "min": 50, "optimum": 75, "max": 95 } },
-      "pricesPerKg": { "MXN": 22, "USD": 1.15 },
-      "minimumOrderKg": 300
+      "minimumOrderKg": 300,
+      "commercialPresentation": "Kilogramo / caja variable; confirmar tamaño y empaque con la central."
     },
     "Sandía": {
       "requirements": { "temperatureC": { "min": 18, "optimum": 28, "max": 38 }, "humidityPercent": { "min": 30, "optimum": 60, "max": 80 } },
-      "pricesPerKg": { "MXN": 12, "USD": 0.65 },
-      "minimumOrderKg": 500
+      "minimumOrderKg": 500,
+      "commercialPresentation": "Kilogramo / pieza o caja; peso y empaque variables, confirmar con la central."
     },
     "Melón": {
       "requirements": { "temperatureC": { "min": 15, "optimum": 26, "max": 36 }, "humidityPercent": { "min": 30, "optimum": 60, "max": 80 } },
-      "pricesPerKg": { "MXN": 18, "USD": 0.95 },
-      "minimumOrderKg": 300
+      "minimumOrderKg": 300,
+      "commercialPresentation": "Kilogramo / caja variable; confirmar tamaño y empaque con la central."
     },
     "Chile verde": {
       "requirements": { "temperatureC": { "min": 12, "optimum": 24, "max": 34 }, "humidityPercent": { "min": 40, "optimum": 65, "max": 85 } },
-      "pricesPerKg": { "MXN": 24, "USD": 1.25 },
-      "minimumOrderKg": 200
+      "minimumOrderKg": 200,
+      "commercialPresentation": "Kilogramo / caja o costal variable; confirmar presentación con la central."
     }
   },
   "referencePoints": [
@@ -135,5 +134,120 @@
     { "id": "ref-managua", "city": "Managua", "country": "Nicaragua", "regionKeys": ["Nicaragua"], "lat": 12.11, "lng": -86.24 },
     { "id": "ref-san-salvador", "city": "San Salvador", "country": "El Salvador", "regionKeys": ["El Salvador"], "lat": 13.69, "lng": -89.19 },
     { "id": "ref-belize", "city": "Belmopán", "country": "Belice", "regionKeys": ["Belice"], "lat": 17.25, "lng": -88.77 }
+  ],
+  "marketCentersNotice": "Directorio de nodos mayoristas con coordenadas aproximadas. La relación con un cultivo es temática; no confirma inventario, compra, precio ni condiciones. Verifica operación, dirección y disponibilidad con cada central.",
+  "marketCenters": [
+    {
+      "id": "market-ceda-cdmx",
+      "name": "Central de Abasto de la Ciudad de México",
+      "city": "Ciudad de México",
+      "country": "México",
+      "state": "Ciudad de México",
+      "regionKeys": ["AMERICA", "México", "CDMX, México"],
+      "cropGroups": ["fruta", "verdura"],
+      "lat": 19.3700,
+      "lng": -99.0910,
+      "source": "Fideicomiso Central de Abasto (FICEDA)",
+      "sourceUrl": "https://ficeda.com.mx/",
+      "assortmentNote": "Central mayorista de alimentos; disponibilidad por cultivo no verificada."
+    },
+    {
+      "id": "market-colima",
+      "name": "Mercado de Abastos de Colima · ubicación referencial",
+      "city": "Colima",
+      "country": "México",
+      "state": "Colima",
+      "regionKeys": ["AMERICA", "México", "Colima"],
+      "cropGroups": ["fruta", "verdura"],
+      "lat": 19.2600,
+      "lng": -103.7200,
+      "source": "OpenStreetMap · confirmar denominación y operación",
+      "sourceUrl": "https://www.openstreetmap.org/search?query=Mercado%20de%20Abastos%20Colima",
+      "assortmentNote": "Ubicación referencial; nombre, operación y disponibilidad por cultivo requieren confirmación local."
+    },
+    {
+      "id": "market-guadalajara",
+      "name": "Mercado de Abastos de Guadalajara · ubicación referencial",
+      "city": "Guadalajara",
+      "country": "México",
+      "state": "Jalisco",
+      "regionKeys": ["AMERICA", "México", "Jalisco, México"],
+      "cropGroups": ["fruta", "verdura"],
+      "lat": 20.6596,
+      "lng": -103.3860,
+      "source": "OpenStreetMap · confirmar denominación y operación",
+      "sourceUrl": "https://www.openstreetmap.org/search?query=Mercado%20de%20Abastos%20Guadalajara",
+      "assortmentNote": "Ubicación referencial; nombre, operación y disponibilidad por cultivo requieren confirmación local."
+    },
+    {
+      "id": "market-monterrey",
+      "name": "Mercado de Abastos Estrella · ubicación referencial",
+      "city": "San Nicolás de los Garza, Nuevo León",
+      "country": "México",
+      "state": "Nuevo León",
+      "regionKeys": ["AMERICA", "México"],
+      "cropGroups": ["fruta", "verdura"],
+      "lat": 25.7480,
+      "lng": -100.2860,
+      "source": "OpenStreetMap · confirmar denominación y operación",
+      "sourceUrl": "https://www.openstreetmap.org/search?query=Mercado%20de%20Abastos%20Estrella%20Monterrey",
+      "assortmentNote": "Ubicación referencial; nombre, operación y disponibilidad por cultivo requieren confirmación local."
+    },
+    {
+      "id": "market-ontario",
+      "name": "Ontario Food Terminal · ubicación referencial",
+      "city": "Toronto, Ontario",
+      "country": "Canadá",
+      "state": "Ontario",
+      "regionKeys": ["AMERICA", "Canadá"],
+      "cropGroups": ["fruta", "verdura"],
+      "lat": 43.6320,
+      "lng": -79.4800,
+      "source": "Ontario Food Terminal Board",
+      "sourceUrl": "https://www.oftb.com/",
+      "assortmentNote": "Ubicación aproximada del mercado mayorista; disponibilidad por cultivo no verificada."
+    },
+    {
+      "id": "market-corabastos",
+      "name": "Corporación de Abastos de Bogotá S.A. (Corabastos)",
+      "city": "Bogotá",
+      "country": "Colombia",
+      "state": "Bogotá D.C.",
+      "regionKeys": ["AMERICA", "Colombia"],
+      "cropGroups": ["fruta", "verdura"],
+      "lat": 4.6460,
+      "lng": -74.1430,
+      "source": "Corabastos",
+      "sourceUrl": "https://corabastos.com.co/",
+      "assortmentNote": "Central mayorista; disponibilidad por cultivo no verificada."
+    },
+    {
+      "id": "market-ceagesp",
+      "name": "CEAGESP · Entreposto Terminal São Paulo",
+      "city": "São Paulo",
+      "country": "Brasil",
+      "state": "São Paulo",
+      "regionKeys": ["AMERICA", "Brasil"],
+      "cropGroups": ["fruta", "verdura"],
+      "lat": -23.5120,
+      "lng": -46.7040,
+      "source": "Companhia de Entrepostos e Armazéns Gerais de São Paulo (CEAGESP)",
+      "sourceUrl": "https://ceagesp.gov.br/",
+      "assortmentNote": "Entreposto terminal; disponibilidad por cultivo no verificada."
+    },
+    {
+      "id": "market-lo-valledor",
+      "name": "Mercado Mayorista Lo Valledor · ubicación referencial",
+      "city": "Pedro Aguirre Cerda, Santiago",
+      "country": "Chile",
+      "state": "Región Metropolitana",
+      "regionKeys": ["AMERICA", "Chile"],
+      "cropGroups": ["fruta", "verdura"],
+      "lat": -33.4900,
+      "lng": -70.6890,
+      "source": "Mercado Mayorista Lo Valledor",
+      "sourceUrl": "https://www.lovalledor.cl/",
+      "assortmentNote": "Ubicación referencial; confirmar operación y disponibilidad por cultivo."
+    }
   ]
 }

@@ -2,11 +2,13 @@
 import json
 import io
 import os
+import time
 import unicodedata
 from datetime import datetime
 from pathlib import Path
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.robotparser import RobotFileParser
 import zipfile
 
 import pandas as pd
@@ -19,6 +21,10 @@ REQUIRED = {
     "fuente", "fuente_url", "licencia", "periodicidad",
 }
 FAOSTAT_URL = "https://bulks-faostat.fao.org/production/Prices_E_All_Data_(Normalized).zip"
+FAOSTAT_ROBOTS_URL = "https://bulks-faostat.fao.org/robots.txt"
+USER_AGENT = "TrustedDataLab-Clima/1.0 (academic data integration)"
+REQUEST_PAUSE_SECONDS = 1
+REQUEST_RETRIES = 2
 FAOSTAT_LICENSE = "CC BY 4.0 · FAO statistical database terms; attribution required; no commercial promotion"
 CROP_ITEMS = {
     "Zanahoria": [("Carrots and turnips", "grupo combinado")],
@@ -71,12 +77,38 @@ def _region_americana(valor):
     return "América" if region in paises else None
 
 
+def _urlopen_with_retry(request, timeout):
+    for attempt in range(REQUEST_RETRIES + 1):
+        try:
+            return urlopen(request, timeout=timeout)
+        except HTTPError as error:
+            retry_after = error.headers.get("Retry-After", "")
+            retryable = error.code in {500, 502, 503, 504} or (
+                error.code == 429 and retry_after.isdigit()
+            )
+            if not retryable or attempt == REQUEST_RETRIES:
+                raise
+            time.sleep(max(1, int(retry_after)) if error.code == 429 else 2 ** attempt)
+        except (URLError, TimeoutError):
+            if attempt == REQUEST_RETRIES:
+                raise
+            time.sleep(2 ** attempt)
+
+
 def capturar_faostat(dir_bronce):
+    robots = RobotFileParser()
+    robots.set_url(FAOSTAT_ROBOTS_URL)
+    robots_request = Request(FAOSTAT_ROBOTS_URL, headers={"User-Agent": USER_AGENT})
+    with _urlopen_with_retry(robots_request, timeout=15) as response:
+        robots.parse(response.read().decode("utf-8", errors="replace").splitlines())
+    if not robots.can_fetch(USER_AGENT, FAOSTAT_URL):
+        raise PermissionError(f"robots.txt no permite descargar {FAOSTAT_URL}")
+    time.sleep(REQUEST_PAUSE_SECONDS)
     request = Request(
         FAOSTAT_URL,
-        headers={"User-Agent": "TrustedDataLab-Clima/1.0 (academic data integration)", "Accept": "application/zip"},
+        headers={"User-Agent": USER_AGENT, "Accept": "application/zip"},
     )
-    with urlopen(request, timeout=60) as response:
+    with _urlopen_with_retry(request, timeout=60) as response:
         archive_bytes = response.read()
     capture_date = datetime.now()
     raw_dir = Path(dir_bronce) / "faostat" / capture_date.strftime("%Y") / capture_date.strftime("%m")
@@ -164,7 +196,7 @@ def procesar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None,
         try:
             capture = capturar_faostat(bronze_dir)
             log(f"[precios] FAOSTAT capturado: {capture['registros']} filas · {capture['periodo']}")
-        except (URLError, TimeoutError, OSError) as error:
+        except (URLError, TimeoutError, OSError, PermissionError) as error:
             if not bronce.exists():
                 log(f"[precios] FAOSTAT no disponible; precios pendientes: {error}")
                 return {"estado": "error", "registros": 0, "error": str(error)}

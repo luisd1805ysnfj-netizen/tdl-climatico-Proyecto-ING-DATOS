@@ -122,12 +122,23 @@ def _puente_y_proyeccion_anual(historial, target_year):
 
 def exportar_precios_cultivos():
     price_report = json.loads(REPORTE_PRECIOS.read_text(encoding="utf-8")) if REPORTE_PRECIOS.exists() else {}
+    catalog = json.loads(CATALOGO.read_text(encoding="utf-8"))
+    commercial_references = {
+        crop: {
+            "commercialPresentation": values.get("commercialPresentation"),
+            "minimumOrderKg": values.get("minimumOrderKg"),
+            "minimumOrderLabel": "Referencia orientativa · No oficial",
+        }
+        for crop, values in catalog["crops"].items()
+    }
     if not PRECIOS_ORO.exists():
         return {
             "estado": "pendiente",
             "origen": "data/oro/precios_agricolas.csv",
             "series": [],
             "catalogo": price_report.get("catalogo", []),
+            "directorio_mercados": catalog["marketCenters"],
+            "referencias_comerciales": commercial_references,
             "nota": "No hay series de precios en Capa Oro; no se calculan históricos ni proyecciones.",
         }
 
@@ -135,7 +146,6 @@ def exportar_precios_cultivos():
         "fecha", "cultivo", "region", "precio", "moneda", "unidad",
         "fuente", "fuente_url", "licencia", "periodicidad",
     }
-    catalog = json.loads(CATALOGO.read_text(encoding="utf-8"))
     crops = set(catalog["crops"])
     data = pd.read_csv(PRECIOS_ORO)
     missing_columns = required - set(data.columns)
@@ -359,7 +369,9 @@ def exportar_precios_cultivos():
         "origen": "data/oro/precios_agricolas.csv",
         "series": series,
         "catalogo": price_report.get("catalogo", []),
-        "nota": "Precios al productor nacionales, no cotizaciones de mercado ni datos de Colima. FAOSTAT: CC BY 4.0, atribución requerida y restricciones de promoción comercial. Proyección anual no oficial; requiere 5 años consecutivos.",
+        "directorio_mercados": catalog["marketCenters"],
+        "referencias_comerciales": commercial_references,
+        "nota": "FAOSTAT contiene precios anuales al productor, no cotizaciones mayoristas ni datos de Colima. FAOSTAT: CC BY 4.0, atribución requerida y restricciones de promoción comercial. Proyección anual no oficial; requiere 5 años consecutivos.",
     }
 
 

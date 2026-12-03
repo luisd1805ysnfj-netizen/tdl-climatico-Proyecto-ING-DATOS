@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import requests
 from datetime import datetime, timedelta
 
@@ -10,6 +11,28 @@ MUNICIPIOS = {
 }
 
 USER_AGENT = "TDL-ObservatorioClimatico/1.0 (proyecto academico)"
+REQUEST_RETRIES = 2
+
+
+def _get_with_retry(url, headers):
+    for attempt in range(REQUEST_RETRIES + 1):
+        try:
+            response = requests.get(url, headers=headers, timeout=(5, 30))
+        except (requests.Timeout, requests.ConnectionError):
+            if attempt == REQUEST_RETRIES:
+                raise
+            time.sleep(2 ** attempt)
+            continue
+
+        if response.status_code in {500, 502, 503, 504} and attempt < REQUEST_RETRIES:
+            time.sleep(2 ** attempt)
+            continue
+        if response.status_code == 429 and attempt < REQUEST_RETRIES:
+            retry_after = response.headers.get("Retry-After", "")
+            if retry_after.isdigit():
+                time.sleep(max(1, int(retry_after)))
+                continue
+        return response
 
 def descargar_historico_bronce():
     fecha_fin = datetime.now() - timedelta(days=2)
@@ -30,7 +53,7 @@ def descargar_historico_bronce():
             f"timezone=auto"
         )
         
-        response = requests.get(url, headers=headers)
+        response = _get_with_retry(url, headers)
         if response.status_code == 200:
             data = response.json()
             filepath = f"data/bronce/clima_historico_{nombre}_{datetime.now().strftime('%Y%m%d')}.json"

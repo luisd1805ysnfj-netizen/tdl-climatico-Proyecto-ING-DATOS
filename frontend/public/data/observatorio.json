@@ -2,31 +2,31 @@
   "generado_desde": "data/oro",
   "periodo": {
     "inicio": "2023-11-23",
-    "fin": "2026-11-25"
+    "fin": "2026-11-29"
   },
   "municipios": [
     {
       "municipio": "colima",
-      "filas": 1099,
-      "tmax_media": 31.83,
-      "tmin_media": 20.61,
-      "precip_total_mm": 3645.3,
+      "filas": 1103,
+      "tmax_media": 31.81,
+      "tmin_media": 20.6,
+      "precip_total_mm": 3748.5,
       "viento_max_kmh": 25.6
     },
     {
       "municipio": "manzanillo",
-      "filas": 1099,
-      "tmax_media": 30.3,
-      "tmin_media": 23.09,
-      "precip_total_mm": 2488.9,
+      "filas": 1103,
+      "tmax_media": 30.28,
+      "tmin_media": 23.08,
+      "precip_total_mm": 2580.9,
       "viento_max_kmh": 43.8
     },
     {
       "municipio": "tecoman",
-      "filas": 1099,
-      "tmax_media": 30.17,
-      "tmin_media": 22.67,
-      "precip_total_mm": 2774.6,
+      "filas": 1103,
+      "tmax_media": 30.16,
+      "tmin_media": 22.66,
+      "precip_total_mm": 2865.0,
       "viento_max_kmh": 30.1
     }
   ],
@@ -214,7 +214,7 @@
       "dias_lluvia": 24,
       "viento_medio": 10.455,
       "viento_max": 15.5,
-      "n_atipicos": 2,
+      "n_atipicos": 1,
       "primer_dia": "2024-08-01",
       "ultimo_dia": "2024-08-31",
       "ultima_ingesta": "2026-11-09",
@@ -480,7 +480,7 @@
       "dias_lluvia": 23,
       "viento_medio": 13.326,
       "viento_max": 23.7,
-      "n_atipicos": 3,
+      "n_atipicos": 2,
       "primer_dia": "2025-10-01",
       "ultimo_dia": "2025-10-31",
       "ultima_ingesta": "2026-11-09",
@@ -718,19 +718,19 @@
     {
       "municipio": "colima",
       "anio_mes": "2026-11",
-      "n_dias": 25,
-      "tmax_media": 30.34,
+      "n_dias": 29,
+      "tmax_media": 29.766,
       "tmax_max": 33.0,
-      "tmin_media": 21.416,
-      "tmin_min": 18.5,
-      "precip_total_mm": 12.4,
-      "dias_lluvia": 6,
-      "viento_medio": 11.8,
+      "tmin_media": 20.931,
+      "tmin_min": 14.9,
+      "precip_total_mm": 115.6,
+      "dias_lluvia": 8,
+      "viento_medio": 11.772,
       "viento_max": 16.1,
-      "n_atipicos": 0,
+      "n_atipicos": 3,
       "primer_dia": "2026-11-01",
-      "ultimo_dia": "2026-11-25",
-      "ultima_ingesta": "2026-11-27",
+      "ultimo_dia": "2026-11-29",
+      "ultima_ingesta": "2026-12-01",
       "n_dias_imputados": 0,
       "anio": 2026
     },
@@ -1421,19 +1421,19 @@
     {
       "municipio": "manzanillo",
       "anio_mes": "2026-11",
-      "n_dias": 25,
-      "tmax_media": 30.348,
+      "n_dias": 29,
+      "tmax_media": 29.852,
       "tmax_max": 31.6,
-      "tmin_media": 24.124,
-      "tmin_min": 21.9,
-      "precip_total_mm": 1.9,
-      "dias_lluvia": 0,
-      "viento_medio": 9.768,
+      "tmin_media": 23.614,
+      "tmin_min": 19.2,
+      "precip_total_mm": 93.9,
+      "dias_lluvia": 3,
+      "viento_medio": 10.414,
       "viento_max": 15.5,
-      "n_atipicos": 0,
+      "n_atipicos": 2,
       "primer_dia": "2026-11-01",
-      "ultimo_dia": "2026-11-25",
-      "ultima_ingesta": "2026-11-27",
+      "ultimo_dia": "2026-11-29",
+      "ultima_ingesta": "2026-12-01",
       "n_dias_imputados": 0,
       "anio": 2026
     },
@@ -2124,19 +2124,19 @@
     {
       "municipio": "tecoman",
       "anio_mes": "2026-11",
-      "n_dias": 25,
-      "tmax_media": 29.908,
+      "n_dias": 29,
+      "tmax_media": 29.434,
       "tmax_max": 31.3,
-      "tmin_media": 23.772,
-      "tmin_min": 21.6,
-      "precip_total_mm": 6.2,
-      "dias_lluvia": 3,
-      "viento_medio": 11.92,
-      "viento_max": 18.0,
-      "n_atipicos": 0,
+      "tmin_media": 23.331,
+      "tmin_min": 19.4,
+      "precip_total_mm": 96.6,
+      "dias_lluvia": 5,
+      "viento_medio": 12.641,
+      "viento_max": 20.6,
+      "n_atipicos": 1,
       "primer_dia": "2026-11-01",
-      "ultimo_dia": "2026-11-25",
-      "ultima_ingesta": "2026-11-27",
+      "ultimo_dia": "2026-11-29",
+      "ultima_ingesta": "2026-12-01",
       "n_dias_imputados": 0,
       "anio": 2026
     }
@@ -2211,20 +2211,20 @@
       "meses_disponibles": 11,
       "meses_esperados": 12,
       "datos_completos": false,
-      "tmax_media_c": 31.43,
-      "tmin_media_c": 21.53,
-      "precip_anual_mm": 1015.4,
+      "tmax_media_c": 31.38,
+      "tmin_media_c": 21.49,
+      "precip_anual_mm": 1118.6,
       "viento_medio_kmh": 13.73,
-      "dispersion_tmax_c": 1.41,
-      "dispersion_precip_mm": 96.16,
+      "dispersion_tmax_c": 1.47,
+      "dispersion_precip_mm": 92.55,
       "promedio_historico_tmax_c": 31.49,
       "promedio_historico_tmin_c": 19.53,
       "promedio_historico_precip_anual_mm": 876.63,
       "promedio_historico_viento_medio_kmh": 13.5,
-      "variacion_tmax_pct": -0.17,
-      "variacion_tmin_pct": 10.26,
-      "variacion_precip_pct": 15.83,
-      "variacion_viento_pct": 1.74
+      "variacion_tmax_pct": -0.34,
+      "variacion_tmin_pct": 10.03,
+      "variacion_precip_pct": 27.6,
+      "variacion_viento_pct": 1.72
     },
     {
       "municipio": "manzanillo",
@@ -2295,20 +2295,20 @@
       "meses_disponibles": 11,
       "meses_esperados": 12,
       "datos_completos": false,
-      "tmax_media_c": 31.02,
-      "tmin_media_c": 23.85,
-      "precip_anual_mm": 971.5,
-      "viento_medio_kmh": 12.93,
-      "dispersion_tmax_c": 1.74,
-      "dispersion_precip_mm": 124.59,
+      "tmax_media_c": 30.98,
+      "tmin_media_c": 23.8,
+      "precip_anual_mm": 1063.5,
+      "viento_medio_kmh": 12.99,
+      "dispersion_tmax_c": 1.77,
+      "dispersion_precip_mm": 121.25,
       "promedio_historico_tmax_c": 30.19,
       "promedio_historico_tmin_c": 22.69,
       "promedio_historico_precip_anual_mm": 505.8,
       "promedio_historico_viento_medio_kmh": 12.2,
-      "variacion_tmax_pct": 2.77,
-      "variacion_tmin_pct": 5.11,
-      "variacion_precip_pct": 92.07,
-      "variacion_viento_pct": 5.95
+      "variacion_tmax_pct": 2.62,
+      "variacion_tmin_pct": 4.9,
+      "variacion_precip_pct": 110.26,
+      "variacion_viento_pct": 6.43
     },
     {
       "municipio": "tecoman",
@@ -2379,25 +2379,25 @@
       "meses_disponibles": 11,
       "meses_esperados": 12,
       "datos_completos": false,
-      "tmax_media_c": 30.82,
-      "tmin_media_c": 23.6,
-      "precip_anual_mm": 902.6,
-      "viento_medio_kmh": 14.82,
-      "dispersion_tmax_c": 1.7,
-      "dispersion_precip_mm": 107.64,
+      "tmax_media_c": 30.78,
+      "tmin_media_c": 23.56,
+      "precip_anual_mm": 993.0,
+      "viento_medio_kmh": 14.89,
+      "dispersion_tmax_c": 1.73,
+      "dispersion_precip_mm": 104.68,
       "promedio_historico_tmax_c": 30.01,
       "promedio_historico_tmin_c": 22.13,
       "promedio_historico_precip_anual_mm": 624.0,
       "promedio_historico_viento_medio_kmh": 13.8,
-      "variacion_tmax_pct": 2.7,
-      "variacion_tmin_pct": 6.66,
-      "variacion_precip_pct": 44.65,
-      "variacion_viento_pct": 7.43
+      "variacion_tmax_pct": 2.56,
+      "variacion_tmin_pct": 6.48,
+      "variacion_precip_pct": 59.13,
+      "variacion_viento_pct": 7.9
     }
   ],
   "linaje": {
-    "valores_revisados": 13188,
-    "trazables": 13188,
+    "valores_revisados": 13236,
+    "trazables": 13236,
     "imputados": 0,
     "sin_dato": 0,
     "fallos": 0,
@@ -2405,17 +2405,24 @@
     "pct_trazable_u_origen_declarado": 100.0
   },
   "calidad": {
-    "ejecutado": "2026-12-01T18:40:29",
-    "bronce_registros": 3516,
-    "duplicados_captura": 219,
+    "ejecutado": "2026-12-02T05:45:11",
+    "bronce_registros": 3579,
+    "duplicados_captura": 270,
     "puerta": {
-      "registros_recibidos": 3297,
-      "registros_aprobados": 3297,
+      "registros_recibidos": 3309,
+      "registros_aprobados": 3309,
       "registros_en_cuarentena": 0,
       "pct_rechazo": 0.0,
       "rechazos_por_regla": {}
     },
-    "cuarentena_total": 219,
+    "cuarentena_total": 471,
+    "cuarentena_revision": {
+      "registros": 201,
+      "registros_atipicos": 201,
+      "registros_con_nulos_sin_resolver": 0,
+      "archivo": "C:\\Users\\luisd\\OneDrive\\Desktop\\Trabajo_IA\\Proyecto-Armando_Monico\\tdl-climatico-Proyecto-ING-DATOS\\data\\cuarentena\\cuarentena_20261202_054510.csv",
+      "registros_conservados_en_plata": 201
+    },
     "faltantes": [
       {
         "variable": "tmax_c",
@@ -2453,20 +2460,20 @@
       "viento_max_kmh": 0
     },
     "atipicos": {
-      "atipico_tmax_c": 32,
-      "atipico_tmin_c": 63,
-      "atipico_viento_max_kmh": 66,
-      "atipico_precip_mm": 61,
-      "atipico_multivariado": 33,
-      "atipico_cualquiera": 197
+      "atipico_tmax_c": 33,
+      "atipico_tmin_c": 66,
+      "atipico_viento_max_kmh": 65,
+      "atipico_precip_mm": 63,
+      "atipico_multivariado": 34,
+      "atipico_cualquiera": 201
     },
-    "plata_filas": 3297,
-    "oro_diario_filas": 3297,
+    "plata_filas": 3309,
+    "oro_diario_filas": 3309,
     "oro_mensual_filas": 111,
-    "reduccion_pct": 96.63,
+    "reduccion_pct": 96.65,
     "linaje": {
-      "valores_revisados": 13188,
-      "trazables": 13188,
+      "valores_revisados": 13236,
+      "trazables": 13236,
       "imputados": 0,
       "sin_dato": 0,
       "fallos": 0,
@@ -2475,16 +2482,7 @@
     "osm": null,
     "precios_cultivos": {
       "estado": "disponible",
-      "captura": {
-        "estado": "capturado",
-        "archivo_bruto": "C:\\Users\\luisd\\OneDrive\\Desktop\\Trabajo_IA\\Proyecto-Armando_Monico\\tdl-climatico-Proyecto-ING-DATOS\\data\\bronce\\faostat\\2026\\12\\Prices_E_All_Data_Normalized_20261201.zip",
-        "archivo_normalizado": "C:\\Users\\luisd\\OneDrive\\Desktop\\Trabajo_IA\\Proyecto-Armando_Monico\\tdl-climatico-Proyecto-ING-DATOS\\data\\bronce\\precios_agricolas.csv",
-        "registros": 9818,
-        "periodo": [
-          1991,
-          2024
-        ]
-      },
+      "captura": null,
       "registros_bronce": 9818,
       "registros_plata_oro": 9818,
       "registros_cuarentena": 0,
@@ -94357,6 +94355,278 @@
         ]
       }
     ],
-    "nota": "Precios al productor nacionales, no cotizaciones de mercado ni datos de Colima. FAOSTAT: CC BY 4.0, atribución requerida y restricciones de promoción comercial. Proyección anual no oficial; requiere 5 años consecutivos."
+    "directorio_mercados": [
+      {
+        "id": "market-ceda-cdmx",
+        "name": "Central de Abasto de la Ciudad de México",
+        "city": "Ciudad de México",
+        "country": "México",
+        "state": "Ciudad de México",
+        "regionKeys": [
+          "AMERICA",
+          "México",
+          "CDMX, México"
+        ],
+        "cropGroups": [
+          "fruta",
+          "verdura"
+        ],
+        "lat": 19.37,
+        "lng": -99.091,
+        "source": "Fideicomiso Central de Abasto (FICEDA)",
+        "sourceUrl": "https://ficeda.com.mx/",
+        "assortmentNote": "Central mayorista de alimentos; disponibilidad por cultivo no verificada."
+      },
+      {
+        "id": "market-colima",
+        "name": "Mercado de Abastos de Colima · ubicación referencial",
+        "city": "Colima",
+        "country": "México",
+        "state": "Colima",
+        "regionKeys": [
+          "AMERICA",
+          "México",
+          "Colima"
+        ],
+        "cropGroups": [
+          "fruta",
+          "verdura"
+        ],
+        "lat": 19.26,
+        "lng": -103.72,
+        "source": "OpenStreetMap · confirmar denominación y operación",
+        "sourceUrl": "https://www.openstreetmap.org/search?query=Mercado%20de%20Abastos%20Colima",
+        "assortmentNote": "Ubicación referencial; nombre, operación y disponibilidad por cultivo requieren confirmación local."
+      },
+      {
+        "id": "market-guadalajara",
+        "name": "Mercado de Abastos de Guadalajara · ubicación referencial",
+        "city": "Guadalajara",
+        "country": "México",
+        "state": "Jalisco",
+        "regionKeys": [
+          "AMERICA",
+          "México",
+          "Jalisco, México"
+        ],
+        "cropGroups": [
+          "fruta",
+          "verdura"
+        ],
+        "lat": 20.6596,
+        "lng": -103.386,
+        "source": "OpenStreetMap · confirmar denominación y operación",
+        "sourceUrl": "https://www.openstreetmap.org/search?query=Mercado%20de%20Abastos%20Guadalajara",
+        "assortmentNote": "Ubicación referencial; nombre, operación y disponibilidad por cultivo requieren confirmación local."
+      },
+      {
+        "id": "market-monterrey",
+        "name": "Mercado de Abastos Estrella · ubicación referencial",
+        "city": "San Nicolás de los Garza, Nuevo León",
+        "country": "México",
+        "state": "Nuevo León",
+        "regionKeys": [
+          "AMERICA",
+          "México"
+        ],
+        "cropGroups": [
+          "fruta",
+          "verdura"
+        ],
+        "lat": 25.748,
+        "lng": -100.286,
+        "source": "OpenStreetMap · confirmar denominación y operación",
+        "sourceUrl": "https://www.openstreetmap.org/search?query=Mercado%20de%20Abastos%20Estrella%20Monterrey",
+        "assortmentNote": "Ubicación referencial; nombre, operación y disponibilidad por cultivo requieren confirmación local."
+      },
+      {
+        "id": "market-ontario",
+        "name": "Ontario Food Terminal · ubicación referencial",
+        "city": "Toronto, Ontario",
+        "country": "Canadá",
+        "state": "Ontario",
+        "regionKeys": [
+          "AMERICA",
+          "Canadá"
+        ],
+        "cropGroups": [
+          "fruta",
+          "verdura"
+        ],
+        "lat": 43.632,
+        "lng": -79.48,
+        "source": "Ontario Food Terminal Board",
+        "sourceUrl": "https://www.oftb.com/",
+        "assortmentNote": "Ubicación aproximada del mercado mayorista; disponibilidad por cultivo no verificada."
+      },
+      {
+        "id": "market-corabastos",
+        "name": "Corporación de Abastos de Bogotá S.A. (Corabastos)",
+        "city": "Bogotá",
+        "country": "Colombia",
+        "state": "Bogotá D.C.",
+        "regionKeys": [
+          "AMERICA",
+          "Colombia"
+        ],
+        "cropGroups": [
+          "fruta",
+          "verdura"
+        ],
+        "lat": 4.646,
+        "lng": -74.143,
+        "source": "Corabastos",
+        "sourceUrl": "https://corabastos.com.co/",
+        "assortmentNote": "Central mayorista; disponibilidad por cultivo no verificada."
+      },
+      {
+        "id": "market-ceagesp",
+        "name": "CEAGESP · Entreposto Terminal São Paulo",
+        "city": "São Paulo",
+        "country": "Brasil",
+        "state": "São Paulo",
+        "regionKeys": [
+          "AMERICA",
+          "Brasil"
+        ],
+        "cropGroups": [
+          "fruta",
+          "verdura"
+        ],
+        "lat": -23.512,
+        "lng": -46.704,
+        "source": "Companhia de Entrepostos e Armazéns Gerais de São Paulo (CEAGESP)",
+        "sourceUrl": "https://ceagesp.gov.br/",
+        "assortmentNote": "Entreposto terminal; disponibilidad por cultivo no verificada."
+      },
+      {
+        "id": "market-lo-valledor",
+        "name": "Mercado Mayorista Lo Valledor · ubicación referencial",
+        "city": "Pedro Aguirre Cerda, Santiago",
+        "country": "Chile",
+        "state": "Región Metropolitana",
+        "regionKeys": [
+          "AMERICA",
+          "Chile"
+        ],
+        "cropGroups": [
+          "fruta",
+          "verdura"
+        ],
+        "lat": -33.49,
+        "lng": -70.689,
+        "source": "Mercado Mayorista Lo Valledor",
+        "sourceUrl": "https://www.lovalledor.cl/",
+        "assortmentNote": "Ubicación referencial; confirmar operación y disponibilidad por cultivo."
+      }
+    ],
+    "referencias_comerciales": {
+      "Zanahoria": {
+        "commercialPresentation": "Kilogramo / caja variable; confirmar tamaño y empaque con la central.",
+        "minimumOrderKg": 500,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Cebolla": {
+        "commercialPresentation": "Kilogramo / saco o malla variable; confirmar presentación con la central.",
+        "minimumOrderKg": 500,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Zarzamora": {
+        "commercialPresentation": "Kilogramo / clamshell o caja refrigerada variable; confirmar empaque.",
+        "minimumOrderKg": 100,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Maíz": {
+        "commercialPresentation": "Kilogramo / saco o tonelada; confirmar presentación comercial.",
+        "minimumOrderKg": 1000,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Tomate": {
+        "commercialPresentation": "Kilogramo / caja variable; confirmar tamaño y empaque con la central.",
+        "minimumOrderKg": 300,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Aguacate": {
+        "commercialPresentation": "Kilogramo / caja variable; confirmar calibre y empaque con la central.",
+        "minimumOrderKg": 300,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Limón": {
+        "commercialPresentation": "Kilogramo / caja o malla variable; confirmar empaque con la central.",
+        "minimumOrderKg": 500,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Fresa": {
+        "commercialPresentation": "Kilogramo / caja refrigerada variable; confirmar empaque y manejo.",
+        "minimumOrderKg": 100,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Chile Jalapeño": {
+        "commercialPresentation": "Kilogramo / caja o costal variable; confirmar presentación con la central.",
+        "minimumOrderKg": 200,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Papa": {
+        "commercialPresentation": "Kilogramo / saco o malla variable; confirmar presentación con la central.",
+        "minimumOrderKg": 500,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Pepino": {
+        "commercialPresentation": "Kilogramo / caja o reja variable; confirmar presentación con la central.",
+        "minimumOrderKg": 300,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Brócoli": {
+        "commercialPresentation": "Kilogramo / caja variable; confirmar tamaño y empaque con la central.",
+        "minimumOrderKg": 200,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Mango": {
+        "commercialPresentation": "Kilogramo / caja variable; confirmar variedad y empaque con la central.",
+        "minimumOrderKg": 500,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Plátano": {
+        "commercialPresentation": "Kilogramo / caja o racimo; peso y empaque variables, confirmar con la central.",
+        "minimumOrderKg": 500,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Calabacita": {
+        "commercialPresentation": "Kilogramo / caja o reja variable; confirmar presentación con la central.",
+        "minimumOrderKg": 300,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Uva": {
+        "commercialPresentation": "Kilogramo / caja variable; confirmar calibre y empaque con la central.",
+        "minimumOrderKg": 300,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Coco": {
+        "commercialPresentation": "Kilogramo / pieza o caja; peso y empaque variables, confirmar con la central.",
+        "minimumOrderKg": 500,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Papaya": {
+        "commercialPresentation": "Kilogramo / caja variable; confirmar tamaño y empaque con la central.",
+        "minimumOrderKg": 300,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Sandía": {
+        "commercialPresentation": "Kilogramo / pieza o caja; peso y empaque variables, confirmar con la central.",
+        "minimumOrderKg": 500,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Melón": {
+        "commercialPresentation": "Kilogramo / caja variable; confirmar tamaño y empaque con la central.",
+        "minimumOrderKg": 300,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      },
+      "Chile verde": {
+        "commercialPresentation": "Kilogramo / caja o costal variable; confirmar presentación con la central.",
+        "minimumOrderKg": 200,
+        "minimumOrderLabel": "Referencia orientativa · No oficial"
+      }
+    },
+    "nota": "FAOSTAT contiene precios anuales al productor, no cotizaciones mayoristas ni datos de Colima. FAOSTAT: CC BY 4.0, atribución requerida y restricciones de promoción comercial. Proyección anual no oficial; requiere 5 años consecutivos."
   }
 }

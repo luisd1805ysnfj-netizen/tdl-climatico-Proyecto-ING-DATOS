@@ -34,6 +34,39 @@ def _contexto_agricola(dir_bronce, dir_plata, dir_oro, dir_cuarentena, log):
     log("[osm] contexto geoespacial disponible para React")
     return res
 
+
+def _filas_para_revision(df):
+    """Copia atípicos estadísticos y nulos sin resolver a cuarentena, sin borrarlos."""
+    atipico_columns = [
+        column for column in df.columns
+        if column.startswith("atipico_") and column != "atipico_cualquiera"
+    ]
+    atipicos = df["atipico_cualquiera"].fillna(False).astype(bool)
+    nulos = df[cfg.VARIABLES].isna().any(axis=1)
+    revision = df.loc[atipicos | nulos].copy()
+    if revision.empty:
+        return revision, 0, 0
+
+    motivos = []
+    for _, row in revision.iterrows():
+        campos_atipicos = [
+            column[len("atipico_"):]
+            for column in atipico_columns
+            if pd.notna(row[column]) and bool(row[column])
+        ]
+        campos_nulos = [column for column in cfg.VARIABLES if pd.isna(row[column])]
+        partes = []
+        if campos_atipicos:
+            partes.append("Atípico estadístico: " + ", ".join(campos_atipicos))
+        if campos_nulos:
+            partes.append("Nulos sin resolver: " + ", ".join(campos_nulos))
+        motivos.append(" | ".join(partes))
+
+    revision["motivo_revision"] = motivos
+    revision["fecha_revision"] = datetime.now().isoformat(timespec="seconds")
+    return revision, int(atipicos.loc[revision.index].sum()), int(nulos.loc[revision.index].sum())
+
+
 def ejecutar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None, verbose=True):
     dir_plata = dir_plata or cfg.DIR_PLATA
     dir_oro = dir_oro or cfg.DIR_ORO
@@ -63,6 +96,12 @@ def ejecutar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None,
     diag = lim.diagnosticar_faltantes(plata)
     plata = lim.imputar(plata)
     plata = lim.marcar_atipicos(plata)
+    revision, registros_atipicos, registros_con_nulos = _filas_para_revision(plata)
+    ruta_revision = puerta.guardar_cuarentena(revision, dir_cuarentena)
+    if not revision.empty:
+        log(f"[cuarentena] {len(revision)} registros para revisión estadística "
+            f"(atípicos={registros_atipicos}, nulos sin resolver={registros_con_nulos}) "
+            f"· conservados en Plata")
     plata = lim.suavizar_ruido(plata)
     plata.to_csv(dir_plata / "clima_plata.csv", index=False, encoding="utf-8")
     log(f"[plata] {len(plata)} filas · {int(plata['atipico_cualquiera'].sum())} marcadas como atípicas")
@@ -102,7 +141,14 @@ def ejecutar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None,
         "bronce_registros": len(crudo),
         "duplicados_captura": len(duplicados),
         "puerta": rep_puerta,
-        "cuarentena_total": len(cuarentena),
+        "cuarentena_total": len(cuarentena) + len(revision),
+        "cuarentena_revision": {
+            "registros": len(revision),
+            "registros_atipicos": registros_atipicos,
+            "registros_con_nulos_sin_resolver": registros_con_nulos,
+            "archivo": str(ruta_revision) if ruta_revision else None,
+            "registros_conservados_en_plata": len(revision),
+        },
         "faltantes": diag.to_dict(orient="records"),
         "imputados": {v: int(plata[f"{v}_imputado"].sum()) for v in cfg.VARIABLES},
         "atipicos": {c: int(plata[c].sum()) for c in plata.columns if c.startswith("atipico_")},

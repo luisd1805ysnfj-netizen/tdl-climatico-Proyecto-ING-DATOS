@@ -19,7 +19,6 @@ import { useCropRequirements } from './hooks/useCropRequirements'
 import { useMappedMarkets } from './hooks/useMappedMarkets'
 import { useReferenceExchange } from './hooks/useReferenceExchange'
 import { calculateClimateSuitability } from './services/cropRequirements'
-import { formatMarketQuote } from './services/marketQuote'
 import { getRouteAlternatives } from './services/tollRoutingService'
 
 const cropIcons = {
@@ -32,13 +31,6 @@ const cropIcons = {
 const unavailableMessage = 'Dato no disponible / Pendiente de conexión a API oficial'
 const referenceOnlyMessage = 'Referencia orientativa, no oficial; no es una cotización ni una oferta de compra.'
 const regionalAverageSeries = 'Promedio regional América (promedio simple)'
-const priceHorizons = [
-  { key: 'hoy', label: 'Hoy' },
-  { key: 'una_semana', label: '1 semana' },
-  { key: 'un_mes', label: '1 mes' },
-  { key: 'a_cosecha', label: 'A cosecha' },
-  { key: 'un_anio', label: '1 año' },
-]
 
 function findCropPriceSeries(payload, cropName, region, country) {
   const candidates = (payload?.precios_cultivos?.series ?? []).filter((series) =>
@@ -47,8 +39,108 @@ function findCropPriceSeries(payload, cropName, region, country) {
   const selected = candidates.find((series) => series.detalle_region === country)
   return selected
     ?? candidates.find((series) => series.detalle_region === 'Promedio regional América (promedio simple)')
-    ?? candidates[0]
     ?? null
+}
+
+function faostatAnnualPricesPerKg(series) {
+  const unit = normalizeText(series?.unidad ?? '')
+  const divisor = unit.includes('tonne') || unit.includes('tonelada') ? 1000
+    : unit === 'kg' || unit.includes('kilogram') ? 1
+      : null
+  if (!divisor) return []
+  return (series.historial ?? [])
+    .filter((point) => /^\d{4}$/.test(point.periodo) && Number.isFinite(point.precio) && point.precio >= 0)
+    .map((point) => ({
+      year: Number(point.periodo),
+      usdPerKg: point.precio / divisor,
+    }))
+    .sort((left, right) => left.year - right.year)
+}
+
+function countryMatches(left, right) {
+  const aliases = [
+    ['mexico', 'méxico'],
+    ['united states', 'united states of america', 'usa', 'estados unidos'],
+    ['brazil', 'brasil'],
+    ['peru', 'perú'],
+    ['bolivia', 'bolivia (plurinational state of)'],
+    ['venezuela', 'venezuela (bolivarian republic of)'],
+  ]
+  const normalizedLeft = normalizeText(left ?? '').trim()
+  const normalizedRight = normalizeText(right ?? '').trim()
+  return normalizedLeft === normalizedRight || aliases.some((group) =>
+    group.some((name) => normalizeText(name) === normalizedLeft)
+    && group.some((name) => normalizeText(name) === normalizedRight),
+  )
+}
+
+function createFaostatPriceSimulation(payload, cropName, country) {
+  const candidates = (payload?.precios_cultivos?.series ?? []).filter((series) =>
+    series.cultivo === cropName
+    && series.fuente?.includes('FAOSTAT')
+    && series.moneda === 'USD'
+    && series.frecuencia === 'anual'
+    && ['América', 'México'].includes(series.region)
+    && faostatAnnualPricesPerKg(series).length,
+  )
+  if (!candidates.length) return { status: 'unavailable' }
+
+  const exact = candidates.find((series) =>
+    series.detalle_region !== regionalAverageSeries
+    && countryMatches(series.detalle_region, country),
+  )
+  const regional = candidates.find((series) =>
+    series.detalle_region === regionalAverageSeries,
+  )
+  const alternatives = candidates
+    .filter((series) => series !== exact && series.detalle_region !== regionalAverageSeries)
+    .sort((left, right) => {
+      const leftHistory = faostatAnnualPricesPerKg(left)
+      const rightHistory = faostatAnnualPricesPerKg(right)
+      return rightHistory[rightHistory.length - 1].year - leftHistory[leftHistory.length - 1].year
+        || rightHistory.length - leftHistory.length
+    })
+  const completeCandidates = [exact, regional, ...alternatives]
+    .filter((series) => series && faostatAnnualPricesPerKg(series).length >= 5)
+  const series = completeCandidates[0] ?? exact ?? regional ?? alternatives[0]
+  if (!series) return { status: 'unavailable' }
+
+  const history = faostatAnnualPricesPerKg(series)
+  const window = history.slice(-5)
+  const latest = history[history.length - 1]
+  const fallback = series !== exact
+  const fallbackLabel = !fallback
+    ? ''
+    : series.detalle_region === regionalAverageSeries
+      ? 'Respaldo: promedio simple de América; no representa el país seleccionado.'
+      : `Respaldo: serie nacional de ${series.detalle_region}; no coincide con el país seleccionado.`
+  if (window.length < 5) {
+    return { status: 'insufficient', latest, series, window, fallbackLabel }
+  }
+
+  const values = window.map((point) => point.usdPerKg)
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length
+  const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1)
+  const standardDeviation = Math.sqrt(variance)
+  return {
+    status: 'ready',
+    mean,
+    lower: Math.max(0, mean - standardDeviation),
+    upper: mean + standardDeviation,
+    standardDeviation,
+    window,
+    latest,
+    series,
+    fallbackLabel,
+  }
+}
+
+function formatSimulationPrice(value, exchangeRate) {
+  if (!Number.isFinite(value)) return 'Dato no disponible'
+  const mxn = Number.isFinite(exchangeRate?.mxnToUsd) && exchangeRate.mxnToUsd > 0
+    ? ` · ≈${(value / exchangeRate.mxnToUsd).toFixed(2)} MXN/kg`
+    : ''
+  return `${value.toFixed(3)} USD/kg${mxn}`
 }
 
 function formatProjection(series, horizon) {
@@ -77,6 +169,21 @@ function formatPricePerKg(value, exchangeRate) {
   if (!Number.isFinite(value)) return '—'
   const mxnPerKg = Number.isFinite(exchangeRate) && exchangeRate > 0 ? value / exchangeRate : null
   return `${value.toFixed(2)} USD/kg${mxnPerKg === null ? '' : ` · ≈${mxnPerKg.toFixed(2)} MXN/kg`}`
+}
+
+function formatLatestProducerPrice(series, exchangeRate) {
+  const latest = series?.historial?.filter((point) =>
+    Number.isFinite(point.precio) && point.precio >= 0,
+  ).slice(-1)[0]
+  if (!latest || series.moneda !== 'USD') return 'Sin dato FAOSTAT para esta referencia'
+  const unit = normalizeText(series.unidad ?? '')
+  const pricePerKg = unit.includes('ton')
+    ? latest.precio / 1000
+    : unit === 'kg' || unit.includes('kilogram')
+      ? latest.precio
+      : null
+  if (pricePerKg === null) return 'Unidad FAOSTAT no convertible a kg'
+  return `${formatPricePerKg(pricePerKg, exchangeRate)} · ${latest.periodo}`
 }
 
 function formatPValue(value) {
@@ -234,28 +341,10 @@ function PriceChartTooltip({ active, payload, label, exchangeRate }) {
         <span>Intervalo estimado 95%: {formatPricePerKg(lower, exchangeRate)} – {formatPricePerKg(upper, exchangeRate)}</span>
       )}
       {Number.isFinite(point.originalHistorico) && (
-        <small>FAOSTAT reporta originalmente {point.originalHistorico.toFixed(2)} USD/tonelada.</small>
+        <small>FAOSTAT reporta originalmente {point.originalHistorico.toFixed(2)} USD/tonelada al productor.</small>
       )}
     </div>
   )
-}
-
-function formatReferencePrice(pricesPerKg) {
-  if (!pricesPerKg || !Number.isFinite(pricesPerKg.MXN) || !Number.isFinite(pricesPerKg.USD)) {
-    return 'Precio de referencia no definido'
-  }
-  const formatCurrency = (amount, currency) => new Intl.NumberFormat('es-MX', {
-    style: 'currency',
-    currency,
-    currencyDisplay: 'code',
-    minimumFractionDigits: 2,
-  }).format(amount)
-  return `${formatCurrency(pricesPerKg.MXN, 'MXN')} / kg · ${formatCurrency(pricesPerKg.USD, 'USD')} / kg · ORIENTATIVO`
-}
-
-function formatCropPrice(cropName, marketQuote, exchangeRate) {
-  if (marketQuote) return formatMarketQuote(marketQuote, exchangeRate)
-  return formatReferencePrice(referenceCatalog.crops[cropName]?.pricesPerKg)
 }
 
 function formatSourceDate(timestamp) {
@@ -493,24 +582,72 @@ function WeatherIcon({ code, condition, size = 20, ...props }) {
   return Icon ? createElement(Icon, { size, ...props }) : null
 }
 
-function BuyerDetails({ buyer, crop, exchangeRate }) {
-  const quote = buyer.prices?.[crop]
+function BuyerDetails({ buyer, crop, exchangeRate, faostatSimulation }) {
   const cropReference = referenceCatalog.crops[crop]
-  const priceText = quote
-    ? formatMarketQuote(quote, exchangeRate)
-    : formatReferencePrice(cropReference?.pricesPerKg)
+  const simulationIsReady = faostatSimulation?.status === 'ready'
+  const priceText = buyer.isDirectoryMarket
+    ? 'Cotización mayorista no disponible en este directorio.'
+    : simulationIsReady
+      ? formatSimulationPrice(faostatSimulation.mean, exchangeRate)
+      : faostatSimulation?.status === 'insufficient'
+        ? 'Sin cinco datos anuales; no se calcula un precio simulado.'
+        : 'Sin serie FAOSTAT para esta referencia; no se calcula un precio.'
   const minimumOrder = buyer.minimumOrder ??
-    `Mínimo de referencia: ${cropReference?.minimumOrderKg ?? 'no definido'} kg (orientativo; confirmar)`
+    `Referencia orientativa · No oficial: ${cropReference?.minimumOrderKg ?? 'no definido'} kg. El mínimo real depende de cada comprador/central.`
   const deliveryTerms = buyer.deliveryTerms ?? referenceCatalog.deliveryTermsReference
   return (
     <>
       <div className="buyer-detail-price">
-        <span>{quote ? 'Cotización reportada por la fuente' : 'Precio de referencia orientativo · no es oferta de compra'}</span>
+        <span>{buyer.isDirectoryMarket
+          ? 'Precio mayorista en Central de Abasto / Terminal · no disponible'
+          : simulationIsReady
+            ? 'Precio al productor · FAOSTAT · Simulación estadística basada en 5 años (No oficial)'
+            : 'Precio al productor · FAOSTAT · simulación no disponible'}</span>
         <strong>{priceText}</strong>
       </div>
+      {faostatSimulation?.status && (
+        <div className="buyer-detail-row">
+          <Activity size={17} />
+          <span>
+            <b>{simulationIsReady
+              ? 'Ventana 5 años FAOSTAT · Simulación estadística · No oficial'
+              : 'FAOSTAT · base insuficiente para simular'}</b>
+            {simulationIsReady ? (
+              <>
+            <span>Media anual (últimos 5 datos disponibles): {formatSimulationPrice(faostatSimulation.mean, exchangeRate)}.</span>
+            <span>Dispersión descriptiva ±1 desviación estándar: {formatSimulationPrice(faostatSimulation.lower, exchangeRate)}–{formatSimulationPrice(faostatSimulation.upper, exchangeRate)}.</span>
+            <span>Último dato base ({faostatSimulation.latest.year}): {formatSimulationPrice(faostatSimulation.latest.usdPerKg, exchangeRate)}.</span>
+            <span>Años usados: {faostatSimulation.window.map(({ year }) => year).join(', ')}. Serie anual; no se aplica ajuste estacional ni se interpreta como pronóstico.</span>
+            {faostatSimulation.fallbackLabel && <span>{faostatSimulation.fallbackLabel}</span>}
+            {faostatSimulation.series.metodo_agregacion && <span>{faostatSimulation.series.metodo_agregacion}</span>}
+            <details>
+              <summary>Método y límites</summary>
+              <small>
+                Media aritmética de los cinco últimos años disponibles; rango descriptivo de media ±1 desviación estándar muestral
+                (n=5), no intervalo de confianza. No es un precio en tiempo real, cotización ni oferta de compra.
+                Fuente: {faostatSimulation.series.fuente} · {faostatSimulation.series.detalle_region}.
+              </small>
+            </details>
+              </>
+            ) : faostatSimulation.status === 'insufficient' ? (
+              <>
+            <span>Se encontraron {faostatSimulation.window.length} datos anuales; se requieren 5 para la simulación.</span>
+            {faostatSimulation.latest && (
+              <span>Último dato base ({faostatSimulation.latest.year}): {formatSimulationPrice(faostatSimulation.latest.usdPerKg, exchangeRate)}.</span>
+            )}
+            {faostatSimulation.fallbackLabel && <span>{faostatSimulation.fallbackLabel}</span>}
+              </>
+            ) : (
+              <span>No existe una serie anual FAOSTAT utilizable para este cultivo; no se usa el precio fijo del catálogo como sustituto.</span>
+            )}
+          </span>
+        </div>
+      )}
       <div className="buyer-detail-row">
-        <Activity size={17} />
-        <span><b>Tendencia de 30 días</b>{buyer.trend30Days ?? 'No incluida en el catálogo de referencia'}</span>
+        <Database size={17} />
+        <span><b>Presentación comercial</b>
+          Referencia orientativa · No oficial: {cropReference?.commercialPresentation ?? 'No especificada'}.
+        </span>
       </div>
       <div className="buyer-detail-row">
         <CloudSun size={18} />
@@ -524,13 +661,15 @@ function BuyerDetails({ buyer, crop, exchangeRate }) {
         </span>
       </div>
       <p className="buyer-reference">
-        {buyer.isReferencePoint
+        {buyer.isDirectoryMarket
+          ? <>{buyer.assortmentNote} Coordenadas aproximadas. Fuente de referencia: <a href={buyer.source.url} target="_blank" rel="noreferrer">{buyer.source.name}</a>.</>
+          : buyer.isReferencePoint
           ? referenceOnlyMessage
           : buyer.isMappedPlace
           ? <>Ubicación mapeada por <a href={buyer.source.url} target="_blank" rel="noreferrer">OpenStreetMap</a>; no confirma comprador, producto comprado ni condiciones. Licencia ODbL · consulta {formatSourceDate(buyer.updatedAt)}.</>
           : <>Fuente declarada: <a href={buyer.source.url} target="_blank" rel="noreferrer">{buyer.source.name}</a>
             {' · '}licencia {buyer.source.license}
-            {' · '}actualización {formatSourceDate(quote?.updatedAt ?? buyer.updatedAt)}</>}
+            {' · '}actualización {formatSourceDate(buyer.updatedAt)}</>}
       </p>
     </>
   )
@@ -539,7 +678,6 @@ function BuyerDetails({ buyer, crop, exchangeRate }) {
 export default function App() {
   const [crop, setCrop] = useState('Zanahoria')
   const [region, setRegion] = useState('AMERICA')
-  const [priceHorizon, setPriceHorizon] = useState('hoy')
   const [cropSearch, setCropSearch] = useState('')
   const [cropFilter, setCropFilter] = useState('todos')
   const [markParcel, setMarkParcel] = useState(false)
@@ -648,6 +786,21 @@ export default function App() {
   const priceCountry = availablePriceCountries.includes(priceLocationReference.country)
     ? priceLocationReference.country
     : availablePriceCountries[0] ?? ''
+  const buyerPriceReference = selectedBuyer
+    ? getPriceLocationReference({
+        latitude: selectedBuyer.lat,
+        longitude: selectedBuyer.lng,
+        label: selectedBuyer.city,
+        selectedRegion: selectedBuyer.state === 'Colima' ? 'Colima' : undefined,
+      })
+    : null
+  const buyerFaostatSimulation = selectedBuyer
+    ? createFaostatPriceSimulation(
+        observatorioData,
+        crop,
+        selectedBuyer.country || buyerPriceReference?.country || priceCountry,
+      )
+    : null
   const climateRequest = useClimateOutlook(selectedLocation)
   const mappedMarketsRequest = useMappedMarkets(selectedLocation)
   const forecast = climateRequest.outlook
@@ -672,16 +825,48 @@ export default function App() {
   const hasTemperatureSeries = forecast?.chart?.some((month) =>
     Number.isFinite(month.historico) || Number.isFinite(month['predicción']),
   )
-  const localReferencePoints = useMemo(() => referenceCatalog.referencePoints
-    .filter((point) => region === 'AMERICA' || point.regionKeys.includes(region))
-    .map((point) => ({
-      ...point,
-      name: `Punto regional de referencia · ${point.city}`,
-      category: 'Referencia geográfica orientativa; centro de compra no verificado',
-      crops: [crop],
-      prices: {},
-      isReferencePoint: true,
-    })), [crop, region])
+  const localReferencePoints = useMemo(() => {
+    const cropGroup = crops.find((item) => item.name === crop)?.type
+    const referencePoints = referenceCatalog.referencePoints
+      .filter((point) => region === 'AMERICA' || point.regionKeys.includes(region))
+      .map((point) => ({
+        ...point,
+        name: `Punto regional de referencia · ${point.city}`,
+        category: 'Referencia geográfica orientativa; centro de compra no verificado',
+        crops: [crop],
+        prices: {},
+        isReferencePoint: true,
+      }))
+    const marketPoints = referenceCatalog.marketCenters
+      .filter((point) =>
+        point.cropGroups.includes(cropGroup)
+        && (region === 'AMERICA' || point.regionKeys.includes(region)),
+      )
+      .map((point) => ({
+        ...point,
+        category: 'Directorio referencial de central mayorista; existencia del cultivo no confirmada',
+        crops: [crop],
+        prices: {},
+        source: {
+          name: point.source,
+          url: point.sourceUrl,
+          license: 'Consulte términos de la fuente; el registro no confirma inventario ni relación comercial.',
+        },
+        isDirectoryMarket: true,
+      }))
+    return [...referencePoints, ...marketPoints]
+  }, [crop, region])
+  const cropMarketCenters = localReferencePoints
+    .filter((point) => point.isDirectoryMarket)
+    .sort((left, right) =>
+      distanceKm(
+        [selectedLocation.latitude, selectedLocation.longitude],
+        [left.lat, left.lng],
+      ) - distanceKm(
+        [selectedLocation.latitude, selectedLocation.longitude],
+        [right.lat, right.lng],
+      ),
+    )
   const visibleBuyers = useMemo(() => {
     const cropBuyers = market.buyers.filter((buyer) => buyer.crops.includes(crop))
     if (!parcelPoint) {
@@ -873,9 +1058,9 @@ export default function App() {
         </nav>
           <section className="sidebar-live-panel" aria-label="Estado rápido y navegación">
             <div className="sidebar-system-status">
-              <span><i /> Capa Oro: 3,294 registros</span>
-              <span><i /> Linaje: 0 fallos</span>
-              <span><i /> Disponibilidad: 93.33%</span>
+              <span><i /> Precios al productor: FAOSTAT</span>
+              <span><i /> Ubicaciones: directorio referencial</span>
+              <span><i /> Clima: Open-Meteo</span>
             </div>
             <div className="sidebar-shortcuts" aria-label="Atajos rápidos">
               <button type="button" onClick={() => setMobileSection('clima')}>
@@ -927,7 +1112,10 @@ export default function App() {
                   <span>{cropIcons[item.name]}</span>
                   <span className="crop-option-label">
                     <strong>{item.name}</strong>
-                    <small>{formatCropPrice(item.name, market.prices[item.name], exchange.rate)}</small>
+                    <small>{formatLatestProducerPrice(
+                      findCropPriceSeries(observatorioData, item.name, priceRegion, priceLocationReference.country),
+                      exchange.rate?.mxnToUsd,
+                    )}</small>
                   </span>
                 </button>
               ))}
@@ -1114,14 +1302,18 @@ export default function App() {
             <span aria-live="polite">
               <i className="status-dot" />
               {market.error
-                ? 'Error API · referencias disponibles'
+                ? 'Error API del directorio · datos locales disponibles'
                 : market.connected
-                  ? 'API de precios conectada'
+                  ? 'Directorio de mercados conectado'
                   : market.isConfigured
-                    ? 'Catálogo local activo · API configurada sin datos'
-                    : 'Catálogo local activo · sin clave configurada'}
+                    ? 'Directorio local activo · API configurada sin datos'
+                    : 'Directorio local activo · API opcional no configurada'}
             </span>
-            <button onClick={() => {
+            <button
+              aria-label={market.loading || climateRequest.loading || cropRequirements.loading || exchange.loading || mappedMarketsRequest.loading
+                ? 'Consultando fuentes'
+                : 'Actualizar fuentes y datos'}
+              onClick={() => {
               market.refresh()
               climateRequest.refresh()
               cropRequirements.refresh()
@@ -1251,33 +1443,21 @@ export default function App() {
                   <strong>{priceLocationReference.description}</strong>
                   <small>{locationOverride?.city ?? regionData.city} · {selectedLocation.latitude.toFixed(4)}, {selectedLocation.longitude.toFixed(4)}</small>
                 </div>
-                <div>
-                  <span>Horizonte · estimación no oficial</span>
-                  <div className="price-horizon-buttons">
-                    {priceHorizons.map(({ key, label }) => (
-                      <button
-                        key={key}
-                        type="button"
-                        className={priceHorizon === key ? 'active' : ''}
-                        aria-pressed={priceHorizon === key}
-                        onClick={() => setPriceHorizon(key)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </div>
               <div className="recommendation-count" aria-live="polite">
-                {matchingCrops.length} {matchingCrops.length === 1 ? 'cultivo' : 'cultivos'} en catálogo · precios orientativos locales; API opcional
+                {matchingCrops.length} {matchingCrops.length === 1 ? 'cultivo' : 'cultivos'} en catálogo · precio al productor FAOSTAT; directorio API opcional
               </div>
 
               <div className="crop-list" id="crop-catalog">
                 {filteredCrops.map((item, index) => {
                   const suitability = cropSuitability(item.name)
-                  const marketQuote = market.prices[item.name]
-                  const cropPriceSeries = findCropPriceSeries(observatorioData, item.name, priceRegion, priceCountry)
-                  const cropPriceForecast = cropPriceSeries?.proyecciones?.[priceHorizon]
+                  const cropPriceSeries = findCropPriceSeries(
+                    observatorioData,
+                    item.name,
+                    priceRegion,
+                    priceLocationReference.country,
+                  )
+                  const cropPriceForecast = cropPriceSeries?.proyecciones?.hoy
                   const harvestDays = cropPriceSeries?.dias_cosecha_estimados
                   return (
                   <article className={`crop-card ${crop === item.name ? 'highlight' : ''}`} key={item.name}>
@@ -1298,21 +1478,29 @@ export default function App() {
                       </p>
                     </div>
                     <div className="crop-price">
-                      <span>{marketQuote ? 'Cotización API declarada · no oficial' : 'Precio orientativo local · no oficial'}</span>
-                      <strong>{formatCropPrice(item.name, marketQuote, exchange.rate)}</strong>
+                      <span>Precio al productor · FAOSTAT</span>
+                      <strong>{formatLatestProducerPrice(cropPriceSeries, exchange.rate?.mxnToUsd)}</strong>
+                      <small>Presentación comercial · referencia orientativa, no oficial: {referenceCatalog.crops[item.name]?.commercialPresentation}</small>
+                      <small>Volumen mínimo · Referencia orientativa · No oficial: {referenceCatalog.crops[item.name]?.minimumOrderKg} kg. El mínimo real depende de cada comprador/central.</small>
                       <small className="crop-projection">
                         {cropPriceForecast?.tipo === 'ultimo_dato_observado'
-                          || (priceHorizon === 'hoy' && cropPriceSeries?.historial?.length)
+                          || cropPriceSeries?.historial?.length
                           ? 'FAOSTAT · último dato reportado'
                           : cropPriceForecast
-                            ? `Predicción ${priceHorizons.find(({ key }) => key === priceHorizon)?.label} · No oficial`
+                            ? 'Predicción Hoy · No oficial'
                             : 'Dato histórico o predicción no disponible'}
                       </small>
-                      <small className="crop-projection-value">{formatProjection(cropPriceSeries, priceHorizon)}</small>
+                      <small className="crop-projection-value">{formatProjection(cropPriceSeries, 'hoy')}</small>
                       <small className="crop-harvest-time">
                         Cosecha: {Number.isFinite(harvestDays)
                           ? `~${harvestDays} días · ${cropPriceSeries.fuente_estimacion_cosecha ?? 'fuente no indicada'}`
                           : 'tiempo estimado no disponible'}
+                      </small>
+                      <small className="crop-market-centers">
+                        Centrales relevantes (directorio, no inventario): {cropMarketCenters
+                          .slice(0, 3)
+                          .map((point) => point.name.replace(' · ubicación referencial', ''))
+                          .join(' · ') || 'sin nodos listados para esta región'}.
                       </small>
                     </div>
                     <button onClick={() => selectCrop(item.name)}>
@@ -1339,10 +1527,10 @@ export default function App() {
                 <div className="map-heading-actions">
                   <div className="map-count">
                     <Users size={16} />
-                    <span aria-label={`${visibleBuyers.filter((buyer) => !buyer.isReferencePoint).length} registros API, ${visibleBuyers.filter((buyer) => buyer.isReferencePoint).length} puntos regionales de referencia y ${mappedMarketsRequest.locations.length} ubicaciones OSM`}>
-                      {`${visibleBuyers.filter((buyer) => !buyer.isReferencePoint).length} API · ${
-                        visibleBuyers.filter((buyer) => buyer.isReferencePoint).length
-                      } ref · ${
+                        <span aria-label={`${visibleBuyers.filter((buyer) => !buyer.isReferencePoint && !buyer.isDirectoryMarket).length} registros API, ${visibleBuyers.filter((buyer) => buyer.isReferencePoint).length} referencias, ${visibleBuyers.filter((buyer) => buyer.isDirectoryMarket).length} centrales del directorio y ${mappedMarketsRequest.locations.length} ubicaciones OSM`}>
+                          {`${visibleBuyers.filter((buyer) => !buyer.isReferencePoint && !buyer.isDirectoryMarket).length} API · ${
+                            visibleBuyers.filter((buyer) => buyer.isReferencePoint).length
+                          } ref · ${visibleBuyers.filter((buyer) => buyer.isDirectoryMarket).length} centrales · ${
                         mappedMarketsRequest.error ? 'OSM error' : mappedMarketsRequest.status === 'cache'
                           ? 'OSM caché' : mappedMarketsRequest.loading
                           ? 'OSM…'
@@ -1453,7 +1641,7 @@ export default function App() {
                           <span>{buyer.city}, {buyer.country}</span>
                           <span>{buyer.isReferencePoint
                             ? referenceOnlyMessage
-                            : 'Consulta la ficha lateral para cotizaciones, condiciones y rutas.'}</span>
+                            : 'Consulta la ficha lateral para el precio FAOSTAT, directorio y rutas.'}</span>
                         </div>
                       </Popup>
                     </Marker>
@@ -1486,7 +1674,9 @@ export default function App() {
                     setSelectedBuyer(null)
                   }}><X size={18} /></button>
                   <span className="drawer-label">
-                    {selectedBuyer.isReferencePoint
+                    {selectedBuyer.isDirectoryMarket
+                      ? 'CENTRAL MAYORISTA · DIRECTORIO REFERENCIAL'
+                      : selectedBuyer.isReferencePoint
                       ? 'PUNTO REGIONAL · COMPRADOR NO VERIFICADO'
                       : selectedBuyer.isMappedPlace
                         ? 'UBICACIÓN OSM · COMPRADOR NO CONFIRMADO'
@@ -1494,9 +1684,14 @@ export default function App() {
                   </span>
                   <h3>{selectedBuyer.name}</h3>
                   <p><MapPin size={15} /> {[selectedBuyer.city, selectedBuyer.state, selectedBuyer.country].filter(Boolean).join(', ') || 'Dirección no especificada en la fuente'}</p>
-                  {(selectedBuyer.isMappedPlace || selectedBuyer.isReferencePoint) && <p>{selectedBuyer.category}</p>}
+                  {(selectedBuyer.isMappedPlace || selectedBuyer.isReferencePoint || selectedBuyer.isDirectoryMarket) && <p>{selectedBuyer.category}</p>}
                   <div className="buyer-drawer-details">
-                    <BuyerDetails buyer={selectedBuyer} crop={crop} exchangeRate={exchange.rate} />
+                    <BuyerDetails
+                      buyer={selectedBuyer}
+                      crop={crop}
+                      exchangeRate={exchange.rate}
+                      faostatSimulation={buyerFaostatSimulation}
+                    />
                   </div>
                   <button
                     className="route-trigger min-h-[44px]"
@@ -1507,9 +1702,9 @@ export default function App() {
                   </button>
                   {routePanelOpen && (
                     <div className="route-panel">
-                      {selectedBuyer.isReferencePoint && (
+                      {(selectedBuyer.isReferencePoint || selectedBuyer.isDirectoryMarket) && (
                         <p className="route-disclosure">
-                          El destino es una coordenada regional orientativa, no un centro de compra confirmado. Verifica la dirección real antes de iniciar el viaje.
+                          El destino usa coordenadas referenciales y no confirma comprador, inventario ni condiciones. Verifica la dirección y operación directamente antes de iniciar el viaje.
                         </p>
                       )}
                       {routeError && <p className="route-error" role="alert">{routeError}</p>}
@@ -1781,17 +1976,6 @@ function SourcesView({ market, climate, requirements, mappedMarkets, localRefere
     ? (price2027Quarter.noOficial - latestReportedQuarter.historico)
       / Math.abs(latestReportedQuarter.historico) * 100
     : null
-  const apiCrops = new Set(market.priceRecords.map((record) => record.crop))
-  const displayPriceRecords = [
-    ...market.priceRecords.map((record) => ({ ...record, isReferenceOnly: false })),
-    ...crops
-      .filter(({ name }) => !apiCrops.has(name))
-      .map(({ name }) => ({
-        crop: name,
-        region: 'América · referencia local',
-        isReferenceOnly: true,
-      })),
-  ]
   const sourceState = (source, loading) => {
     if (source?.status === 'cache') return 'Dataset cargado · caché local'
     if (source?.connected) return 'API activa · datos cargados'
@@ -1808,12 +1992,6 @@ function SourcesView({ market, climate, requirements, mappedMarkets, localRefere
     const searchable = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es')
     return (!query || searchable.includes(query)) && (sourceStatus === 'all' || sourceStatus === status)
   }
-  const filteredPriceRecords = displayPriceRecords.filter((record) => {
-    const status = record.isReferenceOnly ? 'pending' : 'available'
-    const text = `${record.crop} ${record.region ?? ''} ${record.isReferenceOnly ? 'orientativo referencia local no oficial' : 'API conectada fuente'}`
-    return matchesSource(text, status)
-  })
-
   return (
     <div className="sources-page">
       <div className="section-heading sources-heading">
@@ -1866,11 +2044,60 @@ function SourcesView({ market, climate, requirements, mappedMarkets, localRefere
         <span className="source-state">{currentLocation.status || 'Coordenada de referencia activa'}</span>
       </section>
 
+      <section className="data-panel">
+        <div className="data-panel-heading">
+          <div>
+            <span>FUENTES DE PRECIOS · CONEXIONES EXPLÍCITAS</span>
+            <h2>Fuentes oficiales y disponibilidad</h2>
+          </div>
+        </div>
+        <p className="price-chart-empty">
+          El pipeline carga FAOSTAT como precio anual al productor en el JSON del frontend; no es un feed de cotizaciones en vivo.
+          No hay conectores directos activos para SNIIM/SIAP, USDA AMS ni ODEPA. La API opcional <code>VITE_MARKET_PRICES_API</code>
+          solo alimenta ubicaciones de un directorio autorizado; el cliente descarta precios y tendencias. Si falta cobertura FAOSTAT,
+          la interfaz lo indica y no sustituye el dato con valores ilustrativos. Las credenciales de adaptadores futuros deben permanecer en el servidor.
+        </p>
+        <ul className="source-list">
+          <li><a href="https://www.economia-sniim.gob.mx/" target="_blank" rel="noreferrer">SNIIM · México</a> y <a href="https://www.gob.mx/siap" target="_blank" rel="noreferrer">SIAP</a>: integrar solo mediante canales/datasets cuyo acceso y reutilización estén autorizados.</li>
+          <li><a href="https://mymarketnews.ams.usda.gov/" target="_blank" rel="noreferrer">USDA AMS MyMarketNews</a>: API key opcional <code>MARS_API_KEY</code> solo como secreto del servidor/proxy, nunca como <code>VITE_*</code>.</li>
+          <li><a href="https://www.odepa.gob.cl/estadisticas-del-sector" target="_blank" rel="noreferrer">ODEPA · Chile</a>: datasets oficiales abiertos, sujetos a sus licencias y términos vigentes.</li>
+          <li><a href="https://www.fao.org/faostat/en/#data/PP" target="_blank" rel="noreferrer">FAOSTAT</a>: precio al productor anual, no precio mayorista; se mantiene separado en el histórico.</li>
+        </ul>
+        <h3>Directorio de centrales y terminales · coordenadas aproximadas</h3>
+        <p className="price-chart-empty">{referenceCatalog.marketCentersNotice}</p>
+        <ul className="market-center-list" aria-label="Centrales de abasto y mercados mayoristas">
+          {referenceCatalog.marketCenters.map((center) => {
+            const locality = center.city === center.state || center.city.endsWith(`, ${center.state}`)
+              ? center.city
+              : `${center.city}, ${center.state}`
+            return (
+              <li key={center.id} className="market-center-card">
+                <div className="market-center-heading">
+                  <a href={center.sourceUrl} target="_blank" rel="noreferrer">{center.name}</a>
+                  <span className="market-center-badge">Referencia</span>
+                </div>
+                <div className="market-center-field">
+                  <span className="market-center-field-label">Ubicación</span>
+                  <span>{locality}, {center.country}</span>
+                </div>
+                <div className="market-center-field">
+                  <span className="market-center-field-label">Coordenadas</span>
+                  <span className="market-center-coordinates">{center.lat.toFixed(4)}, {center.lng.toFixed(4)}</span>
+                </div>
+                <p className="market-center-note">
+                  <strong>Verificación pendiente.</strong> {center.assortmentNote}
+                </p>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
       <section id="crop-price-history" className="data-panel crop-price-history">
         <div className="data-panel-heading">
           <div>
             <span>HISTÓRICO CURADO Y PROYECCIÓN</span>
-            <h2>Precios agrícolas · referencia FAOSTAT</h2>
+            <h2>Precio al productor · FAOSTAT</h2>
           </div>
           <div className="price-chart-selectors">
             <label>
@@ -1907,7 +2134,7 @@ function SourcesView({ market, climate, requirements, mappedMarkets, localRefere
                       <strong>{latestReportedQuarter
                         ? formatPricePerKg(latestReportedQuarter.historico, exchange.rate?.mxnToUsd)
                         : 'No disponible'}</strong>
-                      <small>{latestReportedQuarter?.periodo ?? 'Sin trimestre reportado'} · FAOSTAT</small>
+                      <small>{latestReportedQuarter?.periodo ?? 'Sin trimestre reportado'} · FAOSTAT, precio al productor</small>
                     </div>
                     <div>
                       <span>Precio estimado 2027-T4 (No oficial)</span>
@@ -1953,7 +2180,7 @@ function SourcesView({ market, climate, requirements, mappedMarkets, localRefere
                       <ChartTooltip content={<PriceChartTooltip exchangeRate={exchange.rate?.mxnToUsd} />} />
                       <Area type="monotone" dataKey="inferior" stackId="intervalo" name="Banda predictiva 95%" stroke="none" fill="transparent" />
                       <Area type="monotone" dataKey="incertidumbre" stackId="intervalo" name="Banda predictiva 95%" stroke="none" fill="#BDD0C5" fillOpacity={0.45} />
-                      <Line type="monotone" dataKey="historico" name="Histórico reportado · FAOSTAT" stroke="#173528" strokeWidth={2} dot={{ r: 3, fill: '#173528', stroke: '#FFFFFF' }} activeDot={{ r: 5 }} connectNulls={false} />
+                      <Line type="monotone" dataKey="historico" name="Precio al productor · FAOSTAT" stroke="#173528" strokeWidth={2} dot={{ r: 3, fill: '#173528', stroke: '#FFFFFF' }} activeDot={{ r: 5 }} connectNulls={false} />
                       <Line type="monotone" dataKey="noOficial" name="Interpolación / proyección (No oficial)" stroke="#6B7A72" strokeWidth={2} strokeDasharray="5 4" dot={false} connectNulls={false} />
                       <Line type="monotone" dataKey="inferior" name="Límite inferior 95%" stroke="#9AA69F" strokeDasharray="2 4" dot={false} />
                       <Line type="monotone" dataKey="superior" name="Límite superior 95%" stroke="#9AA69F" strokeDasharray="2 4" dot={false} />
@@ -2019,11 +2246,11 @@ function SourcesView({ market, climate, requirements, mappedMarkets, localRefere
             <small className="source-card-note">Linaje: {pipelineData.linaje.fallos} fallos · {pipelineData.linaje.valores_revisados ?? 0} valores revisados.</small>
           )}
         </article>
-        <article hidden={!matchesSource('FAOSTAT precios productores dataset historico', pipelineData?.precios_cultivos?.series?.length ? 'available' : 'pending')}>
+        <article hidden={!matchesSource('FAOSTAT precios al productor historico', pipelineData?.precios_cultivos?.series?.length ? 'available' : 'pending')}>
           <div className="source-icon market"><Database size={22} /></div>
           <div>
             <span>PRECIOS AGRÍCOLAS</span>
-            <h3>FAOSTAT · precios al productor</h3>
+            <h3>FAOSTAT · precio al productor</h3>
             <a href="https://www.fao.org/faostat/en/#data/PP" target="_blank" rel="noreferrer">Dataset y documentación</a>
           </div>
           <div className={`source-state ${pipelineData?.precios_cultivos?.series?.length ? '' : 'demo'}`}>
@@ -2221,38 +2448,35 @@ function SourcesView({ market, climate, requirements, mappedMarkets, localRefere
           {exchange.warning && <small className="source-card-note">{exchange.warning}</small>}
           {exchange.error && <small className="source-card-error">{exchange.error}</small>}
         </article>
-        <article hidden={!matchesSource('referencias mayoristas oficiales SNIIM USDA precios mercado', market.connected ? 'available' : 'pending')}>
+        <article hidden={!matchesSource('fuentes oficiales SNIIM USDA SIAP ODEPA precios mayoristas no conectados', 'pending')}>
           <div className="source-icon market"><Activity size={22} /></div>
           <div>
-            <span>REFERENCIAS MAYORISTAS OFICIALES</span>
-            <h3>SNIIM · USDA AMS Market News</h3>
+            <span>FUENTES DE PRECIOS MAYORISTAS · NO CONECTADAS</span>
+            <h3>SNIIM / SIAP · USDA AMS · ODEPA</h3>
             <a href="https://www.economia-sniim.gob.mx/" target="_blank" rel="noreferrer">SNIIM México</a>
             {' · '}
             <a href="https://mymarketnews.ams.usda.gov/mymarketnews-api/api-docs" target="_blank" rel="noreferrer">USDA AMS API</a>
           </div>
-          <div className={`source-state ${market.connected ? '' : 'demo'}`}>
-            <i /> {market.connected
-              ? 'Datos entregados por API de mercado'
-              : market.isConfigured
-                ? 'API configurada · sin datos válidos; catálogo local visible'
-                : 'Sin clave configurada (usando catálogo local)'}
+          <div className="source-state demo">
+            <i /> No se importan cotizaciones de estas fuentes
           </div>
-          <small className="source-card-note">El catálogo local es ilustrativo y no procede de SNIIM ni USDA. Cotizaciones de API se distinguen de las referencias y no equivalen a ofertas directas al agricultor.</small>
+          <small className="source-card-note">Los enlaces documentan fuentes oficiales; no significa que exista una conexión activa. La vista solo presenta precios al productor de FAOSTAT.</small>
         </article>
-        <article hidden={!matchesSource('precios compradores API mercado', market.connected ? 'available' : 'pending')}>
+        <article hidden={!matchesSource('directorio mercados compradores API ubicaciones', market.connected ? 'available' : 'pending')}>
           <div className="source-icon market"><Activity size={22} /></div>
           <div>
-            <span>PRECIOS Y COMPRADORES</span>
-            <h3>{market.source?.name ?? 'API de mercado no configurada'}</h3>
+            <span>DIRECTORIO DE MERCADOS / COMPRADORES</span>
+            <h3>{market.source?.name ?? 'API de directorio no configurada'}</h3>
             {market.source && <a href={market.source.url} target="_blank" rel="noreferrer">Fuente declarada</a>}
           </div>
           <div className={`source-state ${market.connected ? '' : 'demo'}`}>
             <i /> {market.connected
-              ? 'API conectada · fuente declarada'
+              ? 'API conectada · ubicaciones, sin precios'
               : market.isConfigured
-                ? 'API configurada · sin datos válidos; catálogo local visible'
-                : 'Sin clave configurada (usando catálogo local)'}
+                ? 'API configurada · sin ubicaciones válidas'
+                : 'Directorio local · API opcional no configurada'}
           </div>
+          <small className="source-card-note">El endpoint de directorio no alimenta precios ni tendencias de mercado; las ubicaciones no confirman disponibilidad ni condiciones comerciales.</small>
         </article>
         <article hidden={!matchesSource('rutas trafico casetas TollGuru OSRM', routeResult?.mode === 'api' ? 'available' : 'pending')}>
           <div className="source-icon market"><RouteIcon size={22} /></div>
@@ -2275,62 +2499,12 @@ function SourcesView({ market, climate, requirements, mappedMarkets, localRefere
       {climate.error && <p className="source-error" role="alert">{climate.error}</p>}
       {exchange.error && <p className="source-error" role="alert">{exchange.error}</p>}
 
-      <div className="data-panel">
-        <div className="data-panel-heading">
-          <div>
-            <span>COTIZACIONES Y CATÁLOGO LOCAL</span>
-            <h2>Precios de referencia y cotizaciones</h2>
-          </div>
-          <div className="last-update">Actualización de la API <strong>{market.connected
-            ? market.lastUpdateLabel
-            : 'Pendiente · catálogo local visible'}</strong></div>
-        </div>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Cultivo</th>
-                <th>Región</th>
-                <th>Precio de referencia (MXN/USD por kg cuando la fuente lo permite)</th>
-                <th>Fuente y licencia declaradas</th>
-                <th>Actualización</th>
-                <th>Estado de conexión</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredPriceRecords.map((record) => (
-                <tr key={record.crop} className={`${crop === record.crop ? 'row-active' : ''} ${record.isReferenceOnly ? 'row-reference' : ''}`}>
-                  <td><span className="table-crop">{cropIcons[record.crop]}</span><strong>{record.crop}</strong></td>
-                  <td>{record.region ?? 'No especificada por la API'}</td>
-                  <td className="table-price">{record.isReferenceOnly
-                    ? formatReferencePrice(referenceCatalog.crops[record.crop]?.pricesPerKg)
-                    : formatMarketQuote(record, exchange.rate)}</td>
-                  <td>
-                    {record.isReferenceOnly
-                      ? 'Catálogo local ilustrativo · no oficial'
-                      : market.source
-                        ? <><a href={market.source.url} target="_blank" rel="noreferrer">{market.source.name}</a>{' · '}{market.source.license}</>
-                        : 'Fuente de API no declarada'}
-                  </td>
-                  <td>{record.isReferenceOnly ? 'No aplica · valor ilustrativo' : formatSourceDate(record.updatedAt)}</td>
-                  <td><span className={`table-status ${record.isReferenceOnly ? 'reference-status' : ''}`}>
-                    {record.isReferenceOnly ? 'Orientativo · no oficial' : 'API conectada · no oficial'}
-                  </span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
       <p className="sources-disclaimer">
-        Las cifras del catálogo local son orientativas e ilustrativas, no son precios oficiales, ofertas directas ni datos tomados de SNIIM/USDA; los rangos y mínimos tampoco están verificados. Las cotizaciones conectadas se identifican con su API declarada. Los puntos regionales del mapa son coordenadas de referencia, no compradores ni centros de acopio confirmados. La conversión a la otra moneda solo se muestra para kg/tonelada y usa el tipo
-        de cambio de referencia fechado de Frankfurter{exchange.rate ? ` (${exchange.rate.date})` : ''}; no es un precio de venta.
-        La fuente y licencia de mercado son declaraciones del endpoint: la aplicación no certifica por sí sola su legalidad,
-        autorización ni exactitud. Configura <code>VITE_MARKET_PRICES_API</code>
-        y sirve <code>/prices</code> desde un origen HTTPS con <code>source</code> (name, URL HTTPS y licencia),
-        <code>updatedAt</code>, <code>prices</code> y, opcionalmente, <code>buyers</code>. No uses scraping ni fuentes que
-        no autoricen la reutilización. Los datos de mercado mayorista SNIIM/USDA no deben etiquetarse como ofertas de compra
-        al agricultor; comprador, mínimo y condiciones solo se confirman cuando los entrega una fuente verificable.
+        Los precios mostrados son exclusivamente precios al productor reportados por FAOSTAT, en USD/tonelada y a escala nacional; no son precios mayoristas, cotizaciones locales ni ofertas de compra.
+        Las simulaciones y proyecciones se identifican como no oficiales. El directorio de mercados puede mostrar ubicaciones referenciales, pero no confirma inventario, comprador ni condiciones.
+        La conversión a MXN/kg es solo una referencia derivada y fechada de Frankfurter{exchange.rate ? ` (${exchange.rate.date})` : ''}.
+        La API opcional <code>VITE_MARKET_PRICES_API</code> solo aporta datos de ubicación/directorio; se descartan sus precios y tendencias.
+        Las fuentes de SNIIM, SIAP, USDA AMS y ODEPA se enlazan para consulta, pero no se extraen ni se declaran conectadas.
       </p>
 
       <div className="sources-disclaimer">
@@ -2345,14 +2519,13 @@ function SourcesView({ market, climate, requirements, mappedMarkets, localRefere
       </div>
 
       <details className="json-panel">
-        <summary><Database size={16} /> Contrato del endpoint de mercado</summary>
+        <summary><Database size={16} /> Contrato del endpoint de directorio</summary>
         <p>
-          Cada cotización debe declarar un valor numérico devuelto por la fuente, moneda MXN/USD, unidad y fecha.
-          Cada comprador debe incluir identificador, nombre, ciudad, país, coordenadas, cultivos y cotizaciones; puede declarar
-          <code> minimumOrder </code> y <code>deliveryTerms</code> si la fuente los confirma. Las tendencias y clima local
-          solo se muestran si el endpoint aporta esos valores y fechas.
-          Las claves de cultivo deben pertenecer al catálogo; no se completan campos con estimaciones locales.
-          Verifica la licencia, uso permitido y atribución del proveedor antes de publicar o usar los rangos comercialmente.
+          Configura <code>VITE_MARKET_PRICES_API</code> para consultar <code>/prices</code> desde un origen HTTPS.
+          La respuesta declara <code>source</code> (name, URL HTTPS y licencia), <code>updatedAt</code> y opcionalmente
+          <code>buyers</code> con identificador, nombre, ciudad, país, coordenadas y cultivos del catálogo.
+          El cliente descarta cualquier precio o tendencia incluido; los precios de la aplicación provienen exclusivamente de FAOSTAT.
+          Verifica la licencia, uso permitido y atribución del proveedor antes de publicar ubicaciones.
         </p>
       </details>
       <details className="json-panel">

@@ -3,6 +3,12 @@ const memoryCache = new Map()
 const lastRequestAt = new Map()
 const blockedUntil = new Map()
 
+function abortError() {
+  const error = new Error('Consulta cancelada')
+  error.name = 'AbortError'
+  return error
+}
+
 function hashKey(value) {
   let hash = 2166136261
   for (let index = 0; index < value.length; index += 1) {
@@ -67,11 +73,7 @@ export async function fetchJsonResilient(url, {
   const cached = readCache(url)
   const age = cached ? Date.now() - cached.savedAt : Infinity
   if (age <= ttlMs) return { data: cached.data, status: 'cache', warning: '' }
-  if (signal?.aborted) {
-    const error = new Error('Consulta cancelada')
-    error.name = 'AbortError'
-    throw error
-  }
+  if (signal?.aborted) throw abortError()
   if (inFlight.has(url)) return inFlight.get(url)
   const cooldown = blockedUntil.get(rateKey)
   if (cooldown > Date.now()) {
@@ -84,11 +86,7 @@ export async function fetchJsonResilient(url, {
   const request = (async () => {
     let lastError = null
     for (let attempt = 0; attempt <= retries; attempt += 1) {
-      if (signal?.aborted) {
-        const error = new Error('Consulta cancelada')
-        error.name = 'AbortError'
-        throw error
-      }
+      if (signal?.aborted) throw abortError()
       const gap = Math.max(0, (lastRequestAt.get(rateKey) ?? 0) + minIntervalMs - Date.now())
       if (gap) await new Promise((resolve) => setTimeout(resolve, gap))
       const controller = new AbortController()
@@ -116,10 +114,7 @@ export async function fetchJsonResilient(url, {
         writeCache(url, data)
         return { data, status: 'connected', warning: '' }
       } catch (error) {
-        if (signal?.aborted) {
-          error.name = 'AbortError'
-          throw error
-        }
+        if (signal?.aborted) throw abortError()
         lastError = timedOut ? new Error(`${label} excedió ${timeoutMs / 1000}s`) : error
         const retryable = timedOut || !response || [500, 502, 503, 504].includes(response.status)
         if (!retryable || attempt === retries) break

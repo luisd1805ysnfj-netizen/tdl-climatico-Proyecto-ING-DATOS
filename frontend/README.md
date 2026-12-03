@@ -28,16 +28,15 @@ El directorio generado para publicar es `dist`. Vercel y Netlify sirven el sitio
 
 ## Precios agrícolas y puntos regionales
 
-La app muestra un catálogo local ilustrativo para sus 21 cultivos, con rangos climáticos, referencias MXN/USD independientes, mínimos orientativos y 25 coordenadas regionales. **No son precios oficiales, cotizaciones vigentes, ofertas de compra, mínimos confirmados ni compradores/centros de acopio verificados.** Los puntos se identifican en el mapa como referencias geográficas y no deben usarse como destinos comerciales confirmados. Consulta `src/data/referenceCatalog.json`; valida la información directamente con fuentes y compradores antes de tomar decisiones.
+La app muestra precios exclusivamente de FAOSTAT como **precios anuales al productor** a escala nacional. Los históricos reportados se distinguen de las proyecciones estadísticas, etiquetadas como no oficiales. El catálogo conserva rangos climáticos, presentaciones y mínimos orientativos, 25 coordenadas regionales y un directorio referencial de centrales de abasto en América. **Las presentaciones y mínimos no son oficiales ni ofertas de compra; el directorio no confirma inventario, comprador ni condiciones.** Las coordenadas de nodos con fuente OSM son aproximadas y requieren confirmación local. Consulta `src/data/referenceCatalog.json`.
 
-Para conectar cotizaciones y compradores reportados por una fuente autorizada, configura `VITE_MARKET_PRICES_API` en `frontend/.env.local`; la app consulta `${VITE_MARKET_PRICES_API}/prices`. Debe ser un origen HTTPS fuera de desarrollo local y responder con:
+Para conectar ubicaciones de un directorio autorizado, configura `VITE_MARKET_PRICES_API` en `frontend/.env.local`; la app consulta `${VITE_MARKET_PRICES_API}/prices`. Debe ser un origen HTTPS fuera de desarrollo local y responder con:
 
 - `source`: objeto con `name`, `url` HTTPS y `license`.
 - `updatedAt`: fecha ISO de la respuesta.
-- `prices`: objeto indexado por nombre de cultivo. Cada cotización incluye `price` numérico, `currency` (`MXN` o `USD`), `unit` y opcionalmente `region` y `updatedAt`. Si la unidad es kg o tonelada, la app convierte a precio por kg y muestra MXN/USD con el tipo de cambio de referencia fechado de Frankfurter.
-- `buyers` opcional: lista de registros con `id`, `name`, `city`, `country`, `lat`, `lng`, `crops` y `prices` con el mismo formato de cotización. Puede incluir `state`, `updatedAt`, `minimumOrder`, `deliveryTerms`, `trend30Days` y `localClimate`; estos campos solo se presentan cuando la API los entrega.
+- `buyers` opcional: lista de registros con `id`, `name`, `city`, `country`, `lat`, `lng` y `crops`. Puede incluir `state`, `updatedAt`, `minimumOrder`, `deliveryTerms` y `localClimate`. La interfaz descarta precios y tendencias si vienen incluidos.
 
-El endpoint puede integrarse con fuentes autorizadas como SNIIM/Datos Abiertos México o USDA AMS Market News. La app no consulta ni extrae automáticamente sus páginas; un proxy/API debe devolver JSON en el contrato indicado y proteger cualquier clave en el servidor. Una referencia de mercado mayorista no representa una oferta de compra directa al agricultor. La fuente/licencia son metadatos declarados por el endpoint y la interfaz no puede certificar su exactitud, autorización o vigencia. No se implementa scraping. Cuando la API conectada no incluya un cultivo, la tabla muestra el valor local ilustrativo por separado, con su estado no oficial.
+El directorio no es una fuente de precios. SNIIM/SIAP, USDA AMS MyMarketNews y ODEPA no están conectados por defecto y sus páginas no se extraen automáticamente. Un proxy autorizado debe respetar los términos/licencias del dataset y mantener sus secretos en el servidor. Para USDA AMS, `MARS_API_KEY` es opcional y debe existir solo como secreto del servidor; nunca la publiques como `VITE_*`. FAOSTAT es la única fuente de precios integrada en la interfaz; no se sustituye por cotizaciones, precios ilustrativos ni ofertas.
 
 Las ubicaciones se consultan en OpenStreetMap mediante Overpass API, limitadas a un radio de 40 km alrededor de la región/coordenada seleccionada y con caché en memoria del navegador de 15 minutos. Se atribuyen a OpenStreetMap contributors y su licencia ODbL. Una ubicación etiquetada como mercado o comercio mayorista no confirma un comprador, que compre el cultivo seleccionado, ni sus mínimos o condiciones de entrega. Esos datos permanecen pendientes hasta que una API autorizada los proporcione. El endpoint público es de bajo volumen; su `robots.txt` consultado el 26-nov-2026 indica `Disallow: /api/`. Eso no determina por sí solo las condiciones contractuales de la API, pero tampoco es una autorización. Antes de desplegar públicamente, confirma la política vigente y el volumen permitido, o usa un servicio/instancia autorizada.
 
@@ -55,7 +54,7 @@ Los rangos de la API deben estar respaldados por FAO ECOCROP u otra guía técni
 
 ## Conversión de referencia MXN/USD
 
-La conversión usa `https://api.frankfurter.dev/v2/rate/mxn/usd`, que devuelve una tasa diaria de referencia, no una cotización intradía ni una tasa de liquidación. La interfaz muestra su fecha. Si la API de cambio falla, solo presenta el valor y moneda que entregó la fuente de mercado. La atribución enlaza a Frankfurter; sus tasas provienen de bancos centrales y proveedores documentados en su sitio.
+La conversión usa `https://api.frankfurter.dev/v2/rate/mxn/usd`, que devuelve una tasa diaria de referencia, no una cotización intradía ni una tasa de liquidación. La interfaz muestra su fecha; si la API falla, conserva el precio FAOSTAT en su unidad y moneda originales. La atribución enlaza a Frankfurter; sus tasas provienen de bancos centrales y proveedores documentados en su sitio.
 
 ## Rutas, tráfico y casetas
 

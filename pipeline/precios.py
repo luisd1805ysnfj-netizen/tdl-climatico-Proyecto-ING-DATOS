@@ -186,13 +186,16 @@ def capturar_faostat(dir_bronce):
     }
 
 
-def procesar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None, log=print):
+def procesar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None, log=print, offline=False):
     bronze_dir = Path(dir_bronce or cfg.DIR_BRONCE)
     bronce = bronze_dir / "precios_agricolas.csv"
     capture = None
     refresh = os.environ.get("FAOSTAT_REFRESH") == "1"
     expired = bronce.exists() and (datetime.now().timestamp() - bronce.stat().st_mtime) > 30 * 24 * 60 * 60
-    if refresh or not bronce.exists() or expired:
+    if offline and not bronce.exists():
+        log("[precios] modo offline: sin Bronze local; captura FAOSTAT omitida")
+        return {"estado": "omitido_offline", "registros": 0}
+    if not offline and (refresh or not bronce.exists() or expired):
         try:
             capture = capturar_faostat(bronze_dir)
             log(f"[precios] FAOSTAT capturado: {capture['registros']} filas · {capture['periodo']}")

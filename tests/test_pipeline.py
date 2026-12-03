@@ -8,7 +8,7 @@ import pytest
 from pipeline import config as cfg
 from pipeline import integracion as integ
 from pipeline import limpieza as lim
-from pipeline import oro
+from pipeline import oro, precios
 from pipeline import puerta_calidad as puerta
 from pipeline.run_pipeline import ejecutar
 
@@ -247,14 +247,16 @@ def test_diccionario_cubre_tablas():
 
 # --------------------------------------------------------- flujo completo
 def test_pipeline_completo_bronce_a_oro(bronce, tmp_path):
-    r = ejecutar(bronce, tmp_path / "plata", tmp_path / "oro", tmp_path / "cuarentena", verbose=False)
+    r = ejecutar(bronce, tmp_path / "plata", tmp_path / "oro", tmp_path / "cuarentena",
+                 verbose=False, offline=True)
     assert (tmp_path / "plata" / "clima_plata.csv").exists()
     assert (tmp_path / "oro" / "clima_oro_diario.csv").exists()
     assert (tmp_path / "oro" / "clima_oro_mensual.csv").exists()
     assert (tmp_path / "oro" / "diccionario_datos.csv").exists()
     assert (tmp_path / "oro" / "params_escalado.json").exists()
     rep = json.loads((tmp_path / "plata" / "reporte_puerta_calidad.json").read_text(encoding="utf-8"))
-    assert rep["puerta"]["registros_recibidos"] == 360 and rep["cuarentena_total"] == 0
+    assert rep["puerta"]["registros_recibidos"] == 360 and r["cuarentena"].empty
+    assert rep["cuarentena_total"] == rep["cuarentena_revision"]["registros"]
     assert len(r["oro_diario"]) == 360 and len(r["oro_mensual"]) < 360
 
 
@@ -263,10 +265,24 @@ def test_pipeline_con_registro_malo_lo_manda_a_cuarentena(bronce, tmp_path):
     contenido = json.loads(ruta.read_text(encoding="utf-8"))
     contenido["daily"]["precipitation_sum"][3] = -9.0
     ruta.write_text(json.dumps(contenido), encoding="utf-8")
-    r = ejecutar(bronce, tmp_path / "plata", tmp_path / "oro", tmp_path / "cuarentena", verbose=False)
+    r = ejecutar(bronce, tmp_path / "plata", tmp_path / "oro", tmp_path / "cuarentena",
+                 verbose=False, offline=True)
     assert len(r["cuarentena"]) == 1
     archivos = list((tmp_path / "cuarentena").glob("cuarentena_*.csv"))
     assert len(archivos) == 1
     assert "precip_mm" in pd.read_csv(archivos[0])["motivo_rechazo"].iloc[0]
     # el día rechazado aparece como faltante imputado, no desaparece en silencio
     assert r["reporte"]["imputados"]["precip_mm"] == 1
+
+
+def test_precios_offline_sin_cache_omite_captura(tmp_path, monkeypatch):
+    def no_debe_capturar(*args, **kwargs):
+        pytest.fail("No debe intentarse capturar FAOSTAT en modo offline")
+
+    monkeypatch.setattr(precios, "capturar_faostat", no_debe_capturar)
+    reporte = precios.procesar(
+        dir_bronce=tmp_path / "bronce",
+        offline=True,
+        log=lambda _: None,
+    )
+    assert reporte == {"estado": "omitido_offline", "registros": 0}

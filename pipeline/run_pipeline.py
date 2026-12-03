@@ -66,7 +66,7 @@ def _filas_para_revision(df):
     return revision, int(atipicos.loc[revision.index].sum()), int(nulos.loc[revision.index].sum())
 
 
-def ejecutar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None, verbose=True):
+def ejecutar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None, verbose=True, offline=False):
     dir_plata = dir_plata or cfg.DIR_PLATA
     dir_oro = dir_oro or cfg.DIR_ORO
     dir_cuarentena = dir_cuarentena or cfg.DIR_CUARENTENA
@@ -96,7 +96,12 @@ def ejecutar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None,
     plata = lim.imputar(plata)
     plata = lim.marcar_atipicos(plata)
     revision, registros_atipicos, registros_con_nulos = _filas_para_revision(plata)
-    ruta_revision = puerta.guardar_cuarentena(revision, dir_cuarentena)
+    dir_revision = (
+        Path(dir_cuarentena) / "revision_estadistica"
+        if ruta_cuarentena
+        else dir_cuarentena
+    )
+    ruta_revision = puerta.guardar_cuarentena(revision, dir_revision)
     if not revision.empty:
         log(f"[cuarentena] {len(revision)} registros para revisión estadística "
             f"(atípicos={registros_atipicos}, nulos sin resolver={registros_con_nulos}) "
@@ -133,7 +138,7 @@ def ejecutar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None,
         raise RuntimeError(f"Linaje roto: {rep_linaje['detalle_fallos'][:3]}")
 
     reporte_precios = precios.procesar(
-        dir_bronce, dir_plata, dir_oro, dir_cuarentena, log=log,
+        dir_bronce, dir_plata, dir_oro, dir_cuarentena, log=log, offline=offline,
     )
     archivo_revision = None
     if ruta_revision:

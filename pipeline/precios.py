@@ -1,15 +1,15 @@
 """Validación de precios de cultivos para el flujo Bronce -> Plata -> Oro."""
-import json
 import io
+import json
 import os
 import time
 import unicodedata
+import zipfile
 from datetime import datetime
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from urllib.robotparser import RobotFileParser
-import zipfile
 
 import pandas as pd
 

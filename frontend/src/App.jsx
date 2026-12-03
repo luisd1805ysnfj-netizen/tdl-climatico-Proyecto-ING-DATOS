@@ -31,22 +31,76 @@ const cropIcons = {
 const unavailableMessage = 'Dato no disponible / Pendiente de conexión a API oficial'
 const referenceOnlyMessage = 'Referencia orientativa, no oficial; no es una cotización ni una oferta de compra.'
 const regionalAverageSeries = 'Promedio regional América (promedio simple)'
+const CURRENT_PRICE_QUARTER = '2026-T4'
+const DEFAULT_MAP_CENTER = [19.2433, -103.725]
+const DEFAULT_MAP_ZOOM = 8
+const MIN_MAP_ZOOM = 2
+const MAX_MAP_ZOOM = 18
+const MAP_BOUNDS = [[-85.05112878, -180], [85.05112878, 180]]
+
+function isValidMapPoint(point) {
+  return Array.isArray(point)
+    && point.length >= 2
+    && Number.isFinite(point[0])
+    && Number.isFinite(point[1])
+    && point[0] >= -90
+    && point[0] <= 90
+    && point[1] >= -180
+    && point[1] <= 180
+}
+
+function isValidMapLocation(location) {
+  return isValidMapPoint([location?.lat, location?.lng])
+}
 
 function findCropPriceSeries(payload, cropName, region, country) {
   const candidates = (payload?.precios_cultivos?.series ?? []).filter((series) =>
-    series.cultivo === cropName && series.region === region && series.historial?.length,
+    series.cultivo === cropName
+    && normalizeText(series.fuente ?? '').includes('faostat')
+    && series.moneda === 'USD'
+    && series.frecuencia === 'anual'
+    && getPriceUnitDivisor(series.unidad) !== null
+    && latestFaostatPricePoint(series),
   )
-  const selected = candidates.find((series) => series.detalle_region === country)
-  return selected
-    ?? candidates.find((series) => series.detalle_region === 'Promedio regional América (promedio simple)')
-    ?? null
+  const latestSeries = (seriesList) => [...seriesList].sort((left, right) =>
+    String(latestFaostatPricePoint(right).periodo).localeCompare(
+      String(latestFaostatPricePoint(left).periodo),
+    ),
+  )[0] ?? null
+  const exactCountrySeries = normalizeText(country ?? '').trim()
+    ? candidates.filter((series) => countryMatches(series.detalle_region, country))
+    : []
+  const sameRegionSeries = candidates.filter((series) => series.region === region)
+  const regionalAverage = sameRegionSeries.filter((series) =>
+    series.detalle_region === regionalAverageSeries,
+  )
+  return latestSeries(exactCountrySeries.filter((series) => series.region === region))
+    ?? latestSeries(exactCountrySeries)
+    ?? latestSeries(regionalAverage)
+    ?? latestSeries(sameRegionSeries)
+    ?? latestSeries(candidates)
+}
+
+function getPriceUnitDivisor(unit) {
+  const normalizedUnit = normalizeText(unit ?? '')
+  if (normalizedUnit.includes('ton')) return 1000
+  if (normalizedUnit === 'kg' || normalizedUnit.includes('kilogram') || /\/\s*kg$/.test(normalizedUnit)) return 1
+  return null
+}
+
+function latestFaostatPricePoint(series) {
+  return (series?.historial ?? [])
+    .filter((point) =>
+      /^\d{4}$/.test(String(point.periodo))
+      && Number.isFinite(point.precio)
+      && point.precio >= 0,
+    )
+    .sort((left, right) => String(left.periodo).localeCompare(String(right.periodo)))
+    .slice(-1)[0] ?? null
 }
 
 function faostatAnnualPricesPerKg(series) {
-  const unit = normalizeText(series?.unidad ?? '')
-  const divisor = unit.includes('tonne') || unit.includes('tonelada') ? 1000
-    : unit === 'kg' || unit.includes('kilogram') ? 1
-      : null
+  const divisor = getPriceUnitDivisor(series?.unidad)
   if (!divisor) return []
   return (series.historial ?? [])
     .filter((point) => /^\d{4}$/.test(point.periodo) && Number.isFinite(point.precio) && point.precio >= 0)
@@ -171,19 +225,15 @@ function formatPricePerKg(value, exchangeRate) {
   return `${value.toFixed(2)} USD/kg${mxnPerKg === null ? '' : ` · ≈${mxnPerKg.toFixed(2)} MXN/kg`}`
 }
 
-function formatLatestProducerPrice(series, exchangeRate) {
-  const latest = series?.historial?.filter((point) =>
-    Number.isFinite(point.precio) && point.precio >= 0,
-  ).slice(-1)[0]
-  if (!latest || series.moneda !== 'USD') return 'Sin dato FAOSTAT para esta referencia'
-  const unit = normalizeText(series.unidad ?? '')
-  const pricePerKg = unit.includes('ton')
-    ? latest.precio / 1000
-    : unit === 'kg' || unit.includes('kilogram')
-      ? latest.precio
-      : null
-  if (pricePerKg === null) return 'Unidad FAOSTAT no convertible a kg'
-  return `${formatPricePerKg(pricePerKg, exchangeRate)} · ${latest.periodo}`
+function formatPriceRange(lower, upper, exchangeRate) {
+  if (!Number.isFinite(lower) || !Number.isFinite(upper)) return null
+  const minimum = Math.min(lower, upper)
+  const maximum = Math.max(lower, upper)
+  const usdRange = `${minimum.toFixed(2)}–${maximum.toFixed(2)} USD/kg`
+  const mxnRange = Number.isFinite(exchangeRate) && exchangeRate > 0
+    ? ` · ≈${(minimum / exchangeRate).toFixed(2)}–${(maximum / exchangeRate).toFixed(2)} MXN/kg`
+    : ''
+  return `${usdRange}${mxnRange}`
 }
 
 function formatPValue(value) {
@@ -320,6 +370,34 @@ function createSubannualQuarterlyRows(series, convertPrice) {
     }]
   }))
   return [...rows.values()]
+}
+
+function convertFaostatPriceToUsdPerKg(series, value) {
+  if (!Number.isFinite(value) || series?.moneda !== 'USD') return null
+  const divisor = getPriceUnitDivisor(series.unidad)
+  return divisor ? value / divisor : null
+}
+
+function createQuarterPriceEstimate(series, targetQuarter) {
+  if (!series) return null
+  const latestReportedYear = (series.historial ?? []).reduce((latest, point) => {
+    const year = Number(point.periodo)
+    return /^\d{4}$/.test(String(point.periodo))
+      && Number.isFinite(point.precio)
+      && point.precio >= 0
+      ? Math.max(latest, year)
+      : latest
+  }, 0)
+  const convertPrice = (value) => convertFaostatPriceToUsdPerKg(series, value)
+  const rows = series.frecuencia === 'anual'
+    ? createAnnualQuarterlyRows(series, convertPrice, latestReportedYear)
+    : createSubannualQuarterlyRows(series, convertPrice)
+  return rows.find((row) =>
+    row.periodo === targetQuarter
+    && row.esProyeccion
+    && !row.noOficialEsAncla
+    && Number.isFinite(row.noOficial),
+  ) ?? null
 }
 
 function PriceChartTooltip({ active, payload, label, exchangeRate }) {
@@ -460,33 +538,49 @@ const referencePointIcon = () => L.divIcon({
 
 function MapFitBuyers({ buyers, locations = [], fallbackCenter, fallbackZoom, refreshKey, focusPoint }) {
   const map = useMap()
+  const lastViewKey = useRef('')
   useEffect(() => {
-    const mapLocations = [...buyers, ...locations]
+    const mapLocations = [...buyers, ...locations].filter(isValidMapLocation)
+    const validFallbackCenter = isValidMapPoint(fallbackCenter) ? fallbackCenter : DEFAULT_MAP_CENTER
+    const validFallbackZoom = Number.isFinite(fallbackZoom)
+      ? Math.max(MIN_MAP_ZOOM, Math.min(fallbackZoom, MAX_MAP_ZOOM))
+      : DEFAULT_MAP_ZOOM
+    const validFocusPoint = isValidMapPoint(focusPoint) ? focusPoint : null
+    const viewKey = JSON.stringify({
+      points: mapLocations.map(({ lat, lng }) => [lat, lng]),
+      center: validFallbackCenter,
+      zoom: validFallbackZoom,
+      refreshKey,
+      focusPoint: validFocusPoint,
+    })
+    if (lastViewKey.current === viewKey) return undefined
+
     let fitFrame
     const resizeFrame = window.requestAnimationFrame(() => {
       map.invalidateSize()
       fitFrame = window.requestAnimationFrame(() => {
-        if (mapLocations.length === 1 && !focusPoint) {
-          map.flyTo([mapLocations[0].lat, mapLocations[0].lng], Math.min(fallbackZoom + 3, 10), { duration: 0.8 })
+        lastViewKey.current = viewKey
+        if (mapLocations.length === 1 && !validFocusPoint) {
+          map.flyTo([mapLocations[0].lat, mapLocations[0].lng], Math.min(validFallbackZoom + 3, 10), { duration: 0.8 })
           return
         }
         if (mapLocations.length > 1) {
           const points = mapLocations.map(({ lat, lng }) => [lat, lng])
-          if (focusPoint) points.push(focusPoint)
+          if (validFocusPoint) points.push(validFocusPoint)
           const bounds = L.latLngBounds(points)
           map.flyToBounds(bounds, { padding: [36, 36], maxZoom: 9, duration: 0.8 })
           return
         }
-        if (focusPoint && mapLocations.length === 1) {
-          const bounds = L.latLngBounds([focusPoint, [mapLocations[0].lat, mapLocations[0].lng]])
+        if (validFocusPoint && mapLocations.length === 1) {
+          const bounds = L.latLngBounds([validFocusPoint, [mapLocations[0].lat, mapLocations[0].lng]])
           map.flyToBounds(bounds, { padding: [36, 36], maxZoom: 9, duration: 0.8 })
           return
         }
-        if (focusPoint) {
-          map.flyTo(focusPoint, fallbackZoom, { duration: 0.8 })
+        if (validFocusPoint) {
+          map.flyTo(validFocusPoint, validFallbackZoom, { duration: 0.8 })
           return
         }
-        map.flyTo(fallbackCenter, fallbackZoom, { duration: 0.8 })
+        map.flyTo(validFallbackCenter, validFallbackZoom, { duration: 0.8 })
       })
     })
     return () => {
@@ -500,8 +594,9 @@ function MapFitBuyers({ buyers, locations = [], fallbackCenter, fallbackZoom, re
 function FitRouteBounds({ route }) {
   const map = useMap()
   useEffect(() => {
-    if (!route?.coordinates?.length) return
-    map.fitBounds(L.latLngBounds([route.origin, route.destination, ...route.coordinates]), {
+    const points = [route?.origin, route?.destination, ...(route?.coordinates ?? [])]
+    if (points.length < 2 || !points.every(isValidMapPoint)) return
+    map.fitBounds(L.latLngBounds(points), {
       padding: [48, 48],
       maxZoom: 13,
     })
@@ -748,6 +843,12 @@ export default function App() {
   }, [])
 
   const regionData = locationOverride ?? regions[region]
+  const candidateMapCenter = locationOverride?.mapCenter ?? regionData?.mapCenter
+  const mapCenter = isValidMapPoint(candidateMapCenter) ? candidateMapCenter : DEFAULT_MAP_CENTER
+  const candidateMapZoom = locationOverride?.zoom ?? regionData?.zoom
+  const mapZoom = Number.isFinite(candidateMapZoom)
+    ? Math.max(MIN_MAP_ZOOM, Math.min(candidateMapZoom, MAX_MAP_ZOOM))
+    : DEFAULT_MAP_ZOOM
   const municipalityLocations = {
     colima: { name: 'Colima', latitude: 19.2433, longitude: -103.7250, mapCenter: [19.2433, -103.7250], zoom: 9 },
     tecoman: { name: 'Tecomán', latitude: 18.9125, longitude: -103.8753, mapCenter: [18.9125, -103.8753], zoom: 9 },
@@ -856,17 +957,6 @@ export default function App() {
       }))
     return [...referencePoints, ...marketPoints]
   }, [crop, region])
-  const cropMarketCenters = localReferencePoints
-    .filter((point) => point.isDirectoryMarket)
-    .sort((left, right) =>
-      distanceKm(
-        [selectedLocation.latitude, selectedLocation.longitude],
-        [left.lat, left.lng],
-      ) - distanceKm(
-        [selectedLocation.latitude, selectedLocation.longitude],
-        [right.lat, right.lng],
-      ),
-    )
   const visibleBuyers = useMemo(() => {
     const cropBuyers = market.buyers.filter((buyer) => buyer.crops.includes(crop))
     if (!parcelPoint) {
@@ -987,6 +1077,10 @@ export default function App() {
   }
 
   const setPointAndWeather = (lat, lng, source = 'parcel') => {
+    if (!isValidMapPoint([lat, lng])) {
+      setLocationStatus('Coordenadas inválidas; el mapa conserva su centro actual.')
+      return
+    }
     invalidateRoute(false)
     setParcelPoint([lat, lng])
     setOriginType(source)
@@ -1102,23 +1196,36 @@ export default function App() {
               {matchingCrops.length} {matchingCrops.length === 1 ? 'cultivo coincide' : 'cultivos coinciden'}
             </div>
             <div className="crop-select grid grid-cols-2 gap-2 overflow-x-hidden">
-              {filteredCrops.map((item) => (
-                <button
-                  key={item.name}
-                  className={crop === item.name ? 'selected' : ''}
-                  onClick={() => selectCrop(item.name)}
-                  aria-pressed={crop === item.name}
-                >
-                  <span>{cropIcons[item.name]}</span>
-                  <span className="crop-option-label">
-                    <strong>{item.name}</strong>
-                    <small>{formatLatestProducerPrice(
-                      findCropPriceSeries(observatorioData, item.name, priceRegion, priceLocationReference.country),
-                      exchange.rate?.mxnToUsd,
-                    )}</small>
-                  </span>
-                </button>
-              ))}
+              {filteredCrops.map((item) => {
+                const series = findCropPriceSeries(
+                  observatorioData,
+                  item.name,
+                  priceRegion,
+                  priceLocationReference.country,
+                )
+                const estimate = createQuarterPriceEstimate(series, CURRENT_PRICE_QUARTER)
+                return (
+                  <button
+                    key={item.name}
+                    className={crop === item.name ? 'selected' : ''}
+                    onClick={() => selectCrop(item.name)}
+                    aria-pressed={crop === item.name}
+                  >
+                    <span>{cropIcons[item.name]}</span>
+                    <span className="crop-option-label">
+                      <strong>{item.name}</strong>
+                      <small>
+                        {estimate
+                          ? `No oficial · ${CURRENT_PRICE_QUARTER} · ${formatPricePerKg(
+                            estimate.noOficial,
+                            exchange.rate?.mxnToUsd,
+                          )}`
+                          : `Estimación ${CURRENT_PRICE_QUARTER} no disponible`}
+                      </small>
+                    </span>
+                  </button>
+                )
+              })}
             </div>
             {matchingCrops.length === 0 && (
               <div className="crop-empty">
@@ -1445,63 +1552,64 @@ export default function App() {
                 </div>
               </div>
               <div className="recommendation-count" aria-live="polite">
-                {matchingCrops.length} {matchingCrops.length === 1 ? 'cultivo' : 'cultivos'} en catálogo · precio al productor FAOSTAT; directorio API opcional
+                {matchingCrops.length} {matchingCrops.length === 1 ? 'cultivo' : 'cultivos'} en catálogo · estimación basada en FAOSTAT; directorio API opcional
               </div>
 
               <div className="crop-list" id="crop-catalog">
                 {filteredCrops.map((item, index) => {
                   const suitability = cropSuitability(item.name)
+                  const hasClimateSuitability = Number.isFinite(suitability?.currentScore)
                   const cropPriceSeries = findCropPriceSeries(
                     observatorioData,
                     item.name,
                     priceRegion,
                     priceLocationReference.country,
                   )
-                  const cropPriceForecast = cropPriceSeries?.proyecciones?.hoy
-                  const harvestDays = cropPriceSeries?.dias_cosecha_estimados
+                  const cropPriceEstimate = createQuarterPriceEstimate(
+                    cropPriceSeries,
+                    CURRENT_PRICE_QUARTER,
+                  )
+                  const historicalPrices = faostatAnnualPricesPerKg(cropPriceSeries)
+                  const historicalYearRange = historicalPrices.length
+                    ? `${historicalPrices[0].year}–${historicalPrices[historicalPrices.length - 1].year}`
+                    : null
+                  const priceInterval = cropPriceEstimate
+                    ? formatPriceRange(
+                      cropPriceEstimate.inferior,
+                      cropPriceEstimate.superior,
+                      exchange.rate?.mxnToUsd,
+                    )
+                    : null
                   return (
                   <article className={`crop-card ${crop === item.name ? 'highlight' : ''}`} key={item.name}>
                     <div className="crop-rank">{String(index + 1).padStart(2, '0')}</div>
                     <div className="crop-emoji">{cropIcons[item.name]}</div>
                     <div className="crop-info">
                       <h3><button className="crop-name-button" onClick={() => selectCrop(item.name)}>{item.name}</button></h3>
-                      <p>
-                        {suitability
-                          ? `Clima Open-Meteo: ${suitability.currentScore}% · ${suitability.classification}${
-                            suitability.historicalScore === null
-                              ? ''
-                              : ` · histórico disponible: ${suitability.historicalScore}%`
-                          } · rango ${suitability.source}`
-                          : climateRequest.loading
-                            ? 'Calculando compatibilidad con Open-Meteo…'
-                            : 'Compatibilidad pendiente de datos climáticos de Open-Meteo.'}
-                      </p>
+                      {hasClimateSuitability && (
+                        <p>
+                          Open-Meteo · {suitability.currentScore}%{suitability.classification
+                            ? ` · ${suitability.classification}`
+                            : ''}
+                        </p>
+                      )}
                     </div>
                     <div className="crop-price">
-                      <span>Precio al productor · FAOSTAT</span>
-                      <strong>{formatLatestProducerPrice(cropPriceSeries, exchange.rate?.mxnToUsd)}</strong>
-                      <small>Presentación comercial · referencia orientativa, no oficial: {referenceCatalog.crops[item.name]?.commercialPresentation}</small>
-                      <small>Volumen mínimo · Referencia orientativa · No oficial: {referenceCatalog.crops[item.name]?.minimumOrderKg} kg. El mínimo real depende de cada comprador/central.</small>
-                      <small className="crop-projection">
-                        {cropPriceForecast?.tipo === 'ultimo_dato_observado'
-                          || cropPriceSeries?.historial?.length
-                          ? 'FAOSTAT · último dato reportado'
-                          : cropPriceForecast
-                            ? 'Predicción Hoy · No oficial'
-                            : 'Dato histórico o predicción no disponible'}
-                      </small>
-                      <small className="crop-projection-value">{formatProjection(cropPriceSeries, 'hoy')}</small>
-                      <small className="crop-harvest-time">
-                        Cosecha: {Number.isFinite(harvestDays)
-                          ? `~${harvestDays} días · ${cropPriceSeries.fuente_estimacion_cosecha ?? 'fuente no indicada'}`
-                          : 'tiempo estimado no disponible'}
-                      </small>
-                      <small className="crop-market-centers">
-                        Centrales relevantes (directorio, no inventario): {cropMarketCenters
-                          .slice(0, 3)
-                          .map((point) => point.name.replace(' · ubicación referencial', ''))
-                          .join(' · ') || 'sin nodos listados para esta región'}.
-                      </small>
+                      <span>Estimación no oficial · {CURRENT_PRICE_QUARTER}</span>
+                      {cropPriceEstimate ? (
+                        <>
+                          <strong>{formatPricePerKg(cropPriceEstimate.noOficial, exchange.rate?.mxnToUsd)}</strong>
+                          {historicalYearRange && (
+                            <small>
+                              Base FAOSTAT histórica {historicalYearRange}
+                              {cropPriceSeries.frecuencia === 'anual' ? ' · proyección anual sin ajuste estacional' : ''}
+                            </small>
+                          )}
+                          {priceInterval && <small>Intervalo predictivo aprox. 95%: {priceInterval}</small>}
+                        </>
+                      ) : (
+                        <strong>Estimación {CURRENT_PRICE_QUARTER} no disponible</strong>
+                      )}
                     </div>
                     <button onClick={() => selectCrop(item.name)}>
                       Ver puntos <ChevronRight size={16} />
@@ -1551,26 +1659,34 @@ export default function App() {
                   )}
                 </div>
               </div>
-              <div className="map-frame min-h-[420px]">
+              <div className="map-frame">
                 {(!isMobile || mobileSection === 'map') ? (
                   <MapContainer
-                    center={locationOverride?.mapCenter ?? regionData.mapCenter}
-                    zoom={locationOverride?.zoom ?? regionData.zoom}
+                    center={mapCenter}
+                    zoom={mapZoom}
+                    minZoom={MIN_MAP_ZOOM}
+                    maxZoom={MAX_MAP_ZOOM}
+                    maxBounds={MAP_BOUNDS}
+                    maxBoundsViscosity={1}
                     scrollWheelZoom
                     className="leaflet-map"
                   >
                   <MapFitBuyers
                   buyers={visibleBuyers}
                   locations={mappedMarketsRequest.locations}
-                  fallbackCenter={locationOverride?.mapCenter ?? regionData.mapCenter}
-                  fallbackZoom={locationOverride?.zoom ?? regionData.zoom}
+                  fallbackCenter={mapCenter}
+                  fallbackZoom={mapZoom}
                   refreshKey={`${mobileSection}-${activeTab}-${cropsCollapsed && !isMobile ? 'collapsed' : 'expanded'}`}
                   focusPoint={parcelPoint}
                   />
                   {activeRoute && selectedBuyer && (
                     <>
                       <FitRouteBounds route={activeRoute} />
-                      {routeOptions.map((item, index) => (
+                      {routeOptions.filter((item) =>
+                        Array.isArray(item.coordinates)
+                        && item.coordinates.length > 1
+                        && item.coordinates.every(isValidMapPoint),
+                      ).map((item, index) => (
                         <Polyline
                           key={item.id}
                           positions={item.coordinates}
@@ -1583,7 +1699,9 @@ export default function App() {
                           eventHandlers={{ click: () => setSelectedRouteId(item.id) }}
                         />
                       ))}
-                      {activeRoute.tolls.map((toll, index) => (
+                      {activeRoute.tolls.filter((toll) =>
+                        isValidMapPoint([toll.latitude, toll.longitude]),
+                      ).map((toll, index) => (
                         <Marker
                           key={`${activeRoute.id}-${toll.id}-${index}`}
                           position={[toll.latitude, toll.longitude]}
@@ -1615,6 +1733,9 @@ export default function App() {
                     setPointAndWeather(lat, lng)
                   }} />
                   <TileLayer
+                    noWrap
+                    minZoom={MIN_MAP_ZOOM}
+                    maxZoom={MAX_MAP_ZOOM}
                     attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
                     url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
                   />
@@ -1628,7 +1749,7 @@ export default function App() {
                       </Popup>
                     </Marker>
                   )}
-                  {visibleBuyers.map((buyer) => (
+                  {visibleBuyers.filter(isValidMapLocation).map((buyer) => (
                     <Marker
                       key={buyer.id}
                       position={[buyer.lat, buyer.lng]}
@@ -1646,7 +1767,7 @@ export default function App() {
                       </Popup>
                     </Marker>
                   ))}
-                  {mappedMarketsRequest.locations.map((location) => (
+                  {mappedMarketsRequest.locations.filter(isValidMapLocation).map((location) => (
                     <Marker
                       key={location.id}
                       position={[location.lat, location.lng]}
@@ -1957,13 +2078,7 @@ function SourcesView({ market, climate, requirements, mappedMarkets, localRefere
     (latest, item) => Math.max(latest, Number(item.periodo)),
     0,
   )
-  const priceChartUsdPerKg = (value) => {
-    if (!Number.isFinite(value) || priceChartSeries?.moneda !== 'USD') return null
-    const unit = normalizeText(priceChartSeries.unidad ?? '')
-    if (unit.includes('tonne') || unit.includes('tonelada')) return value / 1000
-    if (unit === 'kg' || unit.includes('kilogram')) return value
-    return null
-  }
+  const priceChartUsdPerKg = (value) => convertFaostatPriceToUsdPerKg(priceChartSeries, value)
   const priceChartRows = priceChartIsAnnual
     ? createAnnualQuarterlyRows(priceChartSeries, priceChartUsdPerKg, priceChartLatestReported)
     : createSubannualQuarterlyRows(priceChartSeries, priceChartUsdPerKg)

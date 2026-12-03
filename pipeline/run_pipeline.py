@@ -14,9 +14,8 @@ import pandas as pd
 from . import config as cfg
 from . import integracion as integ
 from . import limpieza as lim
-from . import oro
+from . import oro, precios
 from . import puerta_calidad as puerta
-from . import precios
 
 
 def _contexto_agricola(dir_bronce, dir_plata, dir_oro, dir_cuarentena, log):

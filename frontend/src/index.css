@@ -26,11 +26,11 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; }
+body { margin: 0; min-width: 0; min-height: 100vh; overflow-x: clip; }
 button, select { font: inherit; }
 button { cursor: pointer; }
 
-.app-shell { display: grid; grid-template-columns: minmax(270px, clamp(270px, 23vw, 330px)) minmax(0, 1fr); min-height: 100vh; }
+.app-shell { display: grid; grid-template-columns: minmax(270px, clamp(270px, 23vw, 330px)) minmax(0, 1fr); width: 100%; max-width: 100%; min-height: 100vh; }
 .sidebar { background: #173528; color: #fff; height: 100vh; overflow-y: auto; position: sticky; top: 0; z-index: 50; scrollbar-width: thin; scrollbar-color: #53675C #173528; }
 .sidebar::-webkit-scrollbar { width: 7px; }
 .sidebar::-webkit-scrollbar-track { background: #173528; }
@@ -116,14 +116,14 @@ button { cursor: pointer; }
 .forecast-card a { color: #315942; }
 .forecast-empty { padding: 14px 0; overflow-wrap: anywhere; }
 
-.main-content { min-width: 0; background: #F6F7F6; }
+.main-content { min-width: 0; max-width: 100%; background: #F6F7F6; }
 .topbar { height: 78px; background: #fff; border-bottom: 1px solid #e3e7e1; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; position: sticky; top: 0; z-index: 40; }
 .breadcrumb { display: flex; align-items: center; gap: 7px; color: #97a096; font-size: 12px; }
 .breadcrumb strong { color: #425848; }
 .menu-button { display: none; border: 0; background: #edf2ec; width: 38px; height: 38px; border-radius: 8px; color: #31523e; }
 .api-status { display: flex; align-items: center; gap: 14px; color: #636E68; font-size: 11px; }
 .api-status button { border: 1px solid #dfe5de; background: #fff; height: 36px; border-radius: 8px; color: #345542; display: flex; align-items: center; gap: 6px; padding: 0 10px; font-weight: 700; }
-.dashboard { display: grid; grid-template-columns: minmax(360px, 42%) minmax(0, 1fr); height: calc(100vh - 78px); }
+.dashboard { display: grid; grid-template-columns: minmax(360px, 42%) minmax(0, 1fr); height: calc(100dvh - 78px); min-height: 420px; }
 .dashboard.crops-collapsed { grid-template-columns: minmax(0, 1fr); }
 .dashboard.crops-collapsed .recommendations { display: none; }
 .recommendations { padding: 24px 24px 28px 30px; overflow-y: auto; border-right: 1px solid #DCE1DE; }
@@ -136,7 +136,7 @@ button { cursor: pointer; }
 .section-heading p { color: #7d8980; font-size: 11px; margin: 0; }
 .section-heading p strong { color: #42594a; }
 .crop-list { display: grid; gap: 8px; }
-.crop-card { min-height: 86px; background: #fff; border: 1px solid #dde4dc; border-radius: 11px; display: grid; grid-template-columns: 25px 42px minmax(72px, 1fr) minmax(126px, .9fr) minmax(112px, .8fr); grid-template-areas: "rank emoji info price action"; align-items: center; gap: 7px; padding: 9px; transition: .18s ease; }
+.crop-card { min-height: 86px; background: #fff; border: 1px solid #dde4dc; border-radius: 11px; display: grid; grid-template-columns: 20px 40px minmax(0, 1.1fr) minmax(145px, .9fr); grid-template-areas: "rank emoji info price" "rank emoji action action"; align-items: start; gap: 8px; padding: 10px; transition: .18s ease; }
 .crop-card.highlight { border-left: 4px solid #173528; box-shadow: 0 7px 20px rgba(24,32,28,.07); }
 .crop-rank { grid-area: rank; color: #aab4aa; font-size: 10px; font-weight: 800; }
 .crop-emoji { grid-area: emoji; width: 43px; height: 43px; display: grid; place-items: center; border-radius: 9px; background: #edf3ea; font-size: 24px; }
@@ -146,19 +146,17 @@ button { cursor: pointer; }
 .crop-name-button { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .crop-name-button:hover { color: #173528; }
 .crop-info p { margin: 0; color: #738175; font-size: 11px; line-height: 1.45; overflow-wrap: break-word; word-break: normal; }
-.crop-price { grid-area: price; min-width: 0; border-left: 1px solid #edf0ea; padding-left: 10px; }
+.crop-price { grid-area: price; min-width: 0; display: grid; align-content: start; gap: 4px; border-left: 1px solid #edf0ea; padding-left: 10px; }
 .crop-price span { display: block; color: #636E68; font-size: 10px; line-height: 1.4; text-transform: uppercase; overflow-wrap: break-word; word-break: normal; }
-.crop-price strong { display: block; color: #38423D; font-size: 13px; line-height: 1.45; margin-top: 4px; overflow-wrap: break-word; word-break: normal; }
-.crop-price small { color: #636E68; font-size: 10px; line-height: 1.45; overflow-wrap: break-word; word-break: normal; }
-.crop-price .crop-projection { margin-top: 6px; color: #5C4724; font-weight: 800; }
-.crop-price .crop-projection-value, .crop-price .crop-harvest-time { display: block; color: #38423D; text-transform: none; overflow-wrap: break-word; word-break: normal; }
+.crop-price strong { display: block; color: #38423D; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.crop-price small { color: #636E68; font-size: 10px; line-height: 1.4; overflow-wrap: anywhere; }
 .price-forecast-controls { margin: 0 0 12px; padding: 12px; background: #F6F7F6; border: 1px solid #DCE1DE; border-radius: 9px; }
 .price-chart-selectors select { min-height: 36px; border: 1px solid #DCE1DE; border-radius: 7px; padding: 0 9px; background: #FFFFFF; color: #38423D; font: inherit; }
 .price-location-reference { display: grid; flex: 1 1 240px; min-width: 0; gap: 4px; color: #38423D; }
 .price-location-reference > span { color: #38423D; font-size: 9px; font-weight: 800; }
 .price-location-reference > strong { color: #173528; font-size: 11px; line-height: 1.4; overflow-wrap: break-word; }
 .price-location-reference > small { color: #636E68; font-size: 9px; line-height: 1.4; overflow-wrap: break-word; }
-.crop-card > button { grid-area: action; min-height: 44px; min-width: 0; border: 0; border-radius: 8px; background: #edf3ed; color: #315942; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 3px; }
+.crop-card > button { grid-area: action; justify-self: start; min-height: 40px; min-width: 0; padding: 0 12px; border: 0; border-radius: 8px; background: #edf3ed; color: #315942; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 3px; }
 .crop-card > button:hover { background: #dde9dc; }
 .recommendation-count { margin: -7px 0 10px; color: #758176; font-size: 10px; }
 .interannual-card { margin: 0 0 14px; padding: 16px 18px; background: #FFFFFF; border: 1px solid #DCE1DE; border-radius: 11px; display: grid; gap: 12px; }
@@ -187,13 +185,16 @@ button { cursor: pointer; }
 .crop-empty-main { color: #536b5a; background: #fff; border-color: #dde4dc; }
 .crop-empty-main button { background: #21583b; color: #fff; }
 
-.map-section { min-width: 0; height: 100%; position: relative; background: #edf1eb; }
-.map-heading { height: 68px; background: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 1px solid #dde4dc; }
+.map-section { width: 100%; min-width: 0; max-width: 100%; height: 100%; position: relative; background: #edf1eb; }
+.map-heading { height: 68px; min-width: 0; background: #fff; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px; border-bottom: 1px solid #dde4dc; }
+.map-heading > div:first-child { min-width: 0; }
+.map-heading-actions { min-width: 0; }
 .map-heading h2 { margin: 3px 0 0; font-size: 20px; }
 .map-count { height: 32px; display: flex; align-items: center; gap: 6px; border-radius: 7px; background: #edf3ec; color: #536b5a; padding: 0 9px; font-size: 10px; font-weight: 800; }
-.map-frame { height: calc(100% - 68px); min-height: 420px; }
-.map-placeholder { width: 100%; height: 100%; min-height: 420px; display: grid; place-items: center; padding: 20px; color: #6d7f70; background: linear-gradient(135deg,#eaf0e8,#dce8dd); font-size: 13px; font-weight: 700; text-align: center; }
-.leaflet-map { width: 100%; height: 100%; background: #dfe7dd; }
+.map-count > span { min-width: 0; overflow-wrap: anywhere; }
+.map-frame { position: relative; width: 100%; max-width: 100%; height: calc(100% - 68px); min-height: 320px; overflow: hidden; }
+.map-placeholder { width: 100%; height: 100%; min-height: 320px; display: grid; place-items: center; padding: 20px; color: #6d7f70; background: linear-gradient(135deg,#eaf0e8,#dce8dd); font-size: 13px; font-weight: 700; text-align: center; }
+.leaflet-map { position: relative; z-index: 0; width: 100%; max-width: 100%; height: 100%; min-height: 0; background: #dfe7dd; }
 .leaflet-container { font-family: inherit; }
 .buyer-marker { background: transparent; border: 0; }
 .buyer-marker div { width: 42px; height: 42px; border: 4px solid #fff; border-radius: 50% 50% 50% 8px; transform: rotate(-45deg); box-shadow: 0 5px 14px rgba(31,62,44,.28); display: grid; place-items: center; }
@@ -356,7 +357,7 @@ button { cursor: pointer; }
   .app-shell { grid-template-columns: 250px minmax(0,1fr); }
   .dashboard { grid-template-columns: minmax(340px, 44%) minmax(0,1fr); }
   .dashboard.crops-collapsed { grid-template-columns: minmax(0,1fr); }
-  .crop-card { grid-template-columns: 20px 38px minmax(70px,1fr) minmax(112px,.7fr); grid-template-areas: "rank emoji info price" "rank emoji action action"; gap: 5px; }
+  .crop-card { grid-template-columns: 20px 38px minmax(70px,1fr) minmax(125px,.8fr); grid-template-areas: "rank emoji info price" "rank emoji action action"; gap: 6px; }
   .crop-card > button { min-height: 38px; }
   .crop-price { border: 0; padding: 0; }
 }
@@ -372,10 +373,10 @@ button { cursor: pointer; }
   .close-sidebar { min-width: 44px; min-height: 44px; place-items: center; }
   .drawer-close { width: 44px; height: 44px; }
   .breadcrumb { margin-right: auto; margin-left: 12px; }
-  .dashboard { grid-template-columns: minmax(320px, .92fr) minmax(360px, 1.08fr); height: calc(100vh - 78px); }
+  .dashboard { grid-template-columns: minmax(320px, .92fr) minmax(360px, 1.08fr); height: calc(100dvh - 78px); min-height: 420px; }
   .dashboard.crops-collapsed { grid-template-columns: minmax(0,1fr); }
   .recommendations { min-width: 0; padding: 18px 12px; }
-  .crop-card { grid-template-columns: 20px 38px minmax(70px,1fr) minmax(112px,.7fr); grid-template-areas: "rank emoji info price" "rank emoji action action"; gap: 5px; }
+  .crop-card { grid-template-columns: 20px 38px minmax(64px,1fr) minmax(112px,.8fr); grid-template-areas: "rank emoji info price" "rank emoji action action"; gap: 5px; }
   .crop-card > button { min-height: 38px; }
   .crop-price { border: 0; padding: 0; }
   .map-section { height: 100%; min-height: 0; }
@@ -396,7 +397,7 @@ button { cursor: pointer; }
 }
 
 @media (max-width: 767px) {
-  body { min-width: 320px; padding-bottom: 66px; }
+  body { min-width: 0; padding-bottom: 66px; }
   .app-shell { display: block; min-height: 100dvh; }
   .sidebar { display: none; position: static; width: 100%; height: auto; max-height: none; overflow: visible; }
   .sidebar.mobile-shown { display: block; }
@@ -433,10 +434,13 @@ button { cursor: pointer; }
   .section-heading p { text-align: left; max-width: none; font-size: 11px; line-height: 1.45; }
   .crop-card { grid-template-columns: 23px 40px minmax(0,1fr); grid-template-areas: "rank emoji info" "price price price" "action action action"; min-height: 108px; }
   .crop-price { border: 0; border-top: 1px solid #edf0ea; padding: 8px 0 0; }
-  .crop-card > button { min-height: 40px; }
+  .crop-card > button { width: 100%; justify-self: stretch; min-height: 44px; }
   .map-section { height: auto; min-height: 0; }
-  .map-heading { height: 62px; }
-  .map-frame { height: calc(100dvh - 190px); min-height: 420px; }
+  .map-heading { height: auto; min-height: 62px; flex-wrap: wrap; gap: 7px; padding: 8px 12px; }
+  .map-heading > div:first-child, .map-heading-actions { flex: 1 1 100%; }
+  .map-heading-actions { width: 100%; }
+  .map-count { height: auto; min-height: 32px; max-width: 100%; line-height: 1.3; padding-block: 5px; }
+  .map-frame, .map-placeholder { height: clamp(280px, calc(100dvh - 220px), 620px); min-height: 280px; }
   .buyer-drawer { position: absolute; left: 12px; right: 12px; bottom: 76px; width: auto; max-height: min(52dvh, 420px); overflow-y: auto; padding: 14px; }
   .sidebar-content { padding-bottom: 22px; }
   .forecast-card { margin-bottom: 6px; }
@@ -473,8 +477,7 @@ button { cursor: pointer; }
 @media (min-width: 768px) {
   .recommendations { container-type: inline-size; container-name: crop-panel; }
   @container crop-panel (max-width: 520px) {
-    .crop-card { grid-template-columns: 20px 38px minmax(0,1fr) minmax(112px,.7fr); grid-template-areas: "rank emoji info price" "rank emoji action action"; gap: 5px; }
-    .crop-price { border: 0; padding: 0; }
+    .crop-card { grid-template-columns: 20px 38px minmax(64px,1fr) minmax(125px,.8fr); grid-template-areas: "rank emoji info price" "rank emoji action action"; gap: 5px; }
     .interannual-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .interannual-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }

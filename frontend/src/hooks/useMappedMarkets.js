@@ -3,6 +3,7 @@ import { getMappedMarkets } from '../services/mappedMarkets'
 
 const CACHE_PREFIX = 'mapped-markets-v1:'
 const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000
+const EMPTY_LOCATIONS = Object.freeze([])
 
 function readCache(key) {
   try {
@@ -28,7 +29,7 @@ function writeCache(key, result) {
 
 export function useMappedMarkets(location) {
   const [result, setResult] = useState({
-    key: '', locations: [], loading: false, error: '', warning: '', status: 'pending', queriedAt: '',
+    key: '', locations: EMPTY_LOCATIONS, loading: false, error: '', warning: '', status: 'pending', queriedAt: '',
   })
   const [refreshKey, setRefreshKey] = useState(0)
   const handledRefreshKey = useRef(0)
@@ -45,7 +46,7 @@ export function useMappedMarkets(location) {
     const cached = readCache(requestKey)
     setResult({
       key: requestKey,
-      locations: cached?.locations ?? [],
+      locations: cached?.locations ?? EMPTY_LOCATIONS,
       loading: true,
       error: '',
       warning: '',
@@ -80,7 +81,7 @@ export function useMappedMarkets(location) {
           handledRefreshKey.current = refreshKey
           setResult({
             key: requestKey,
-            locations: cached?.locations ?? [],
+            locations: cached?.locations ?? EMPTY_LOCATIONS,
             loading: false,
             error: '',
             warning: cached
@@ -97,5 +98,5 @@ export function useMappedMarkets(location) {
 
   return requestKey === result.key
     ? { ...result, refresh }
-    : { ...result, locations: [], loading: Boolean(requestKey), error: '', warning: '', status: requestKey ? 'loading' : 'pending', queriedAt: '', refresh }
+    : { ...result, locations: EMPTY_LOCATIONS, loading: Boolean(requestKey), error: '', warning: '', status: requestKey ? 'loading' : 'pending', queriedAt: '', refresh }
 }

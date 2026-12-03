@@ -59,3 +59,6 @@ timestamp_utc,municipio,exito,http_status,filas,intentos,duracion_s,error
 2026-12-02T12:14:05+00:00,tecoman,True,200,7,1,2.37,
 2026-12-02T12:14:05+00:00,colima,True,200,7,1,1.27,
 2026-12-02T12:14:05+00:00,manzanillo,True,200,7,1,0.14,
+2026-12-03T16:16:10+00:00,tecoman,False,429,0,3,6.6,HTTP 429
+2026-12-03T16:16:10+00:00,colima,False,429,0,3,6.3,HTTP 429
+2026-12-03T16:16:10+00:00,manzanillo,False,429,0,3,6.3,HTTP 429

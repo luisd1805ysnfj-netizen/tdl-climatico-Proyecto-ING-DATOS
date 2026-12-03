@@ -136,6 +136,15 @@ def ejecutar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None,
     reporte_precios = precios.procesar(
         dir_bronce, dir_plata, dir_oro, dir_cuarentena, log=log,
     )
+    archivo_revision = None
+    if ruta_revision:
+        try:
+            archivo_revision = ruta_revision.resolve().relative_to(
+                cfg.RAIZ.resolve()
+            ).as_posix()
+        except ValueError:
+            archivo_revision = ruta_revision.name
+
     reporte = {
         "ejecutado": datetime.now().isoformat(timespec="seconds"),
         "bronce_registros": len(crudo),
@@ -146,7 +155,7 @@ def ejecutar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None,
             "registros": len(revision),
             "registros_atipicos": registros_atipicos,
             "registros_con_nulos_sin_resolver": registros_con_nulos,
-            "archivo": str(ruta_revision) if ruta_revision else None,
+            "archivo": archivo_revision,
             "registros_conservados_en_plata": len(revision),
         },
         "faltantes": diag.to_dict(orient="records"),
@@ -160,8 +169,11 @@ def ejecutar(dir_bronce=None, dir_plata=None, dir_oro=None, dir_cuarentena=None,
         "osm": ({"poligonos": osm["poligonos"], "cuarentena": osm["cuarentena"]} if osm else None),
         "precios_cultivos": reporte_precios,
     }
-    (dir_plata / "reporte_puerta_calidad.json").write_text(
+    ruta_reporte = dir_plata / "reporte_puerta_calidad.json"
+    ruta_temporal = ruta_reporte.with_name(ruta_reporte.name + ".tmp")
+    ruta_temporal.write_text(
         json.dumps(reporte, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+    ruta_temporal.replace(ruta_reporte)
     return {"plata": plata, "oro_diario": diario, "oro_mensual": mensual,
             "cuarentena": cuarentena, "reporte": reporte}
 

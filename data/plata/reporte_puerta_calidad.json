@@ -14,7 +14,7 @@
     "registros": 201,
     "registros_atipicos": 201,
     "registros_con_nulos_sin_resolver": 0,
-    "archivo": "C:\\Users\\luisd\\OneDrive\\Desktop\\Trabajo_IA\\Proyecto-Armando_Monico\\tdl-climatico-Proyecto-ING-DATOS\\data\\cuarentena\\cuarentena_20261202_054510.csv",
+    "archivo": "data/cuarentena/cuarentena_20261202_054510.csv",
     "registros_conservados_en_plata": 201
   },
   "faltantes": [

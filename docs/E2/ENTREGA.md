@@ -7,7 +7,7 @@ Equipo registrado en E0: Luis Alfredo Ruiz Fuentes y Ariadna Andrea Muñoz Andra
 ## Resumen en tres líneas
 1. **Fuente avanzada integrada:** Open-Meteo Archive alimenta Bronce y Open-Meteo Forecast/Seasonal alimentan el frontend. El extractor geoespacial de OSM está implementado y probado offline, pero no hay captura real persistida.
 2. **Ética y legalidad:** `docs/etica-datos.md` registra licencias, términos consultados, `robots.txt`, privacidad, sesgos y la limitación de no asumir que una API pública equivale a permiso ilimitado.
-3. **Linaje:** cada valor de la capa oro apunta a su archivo de bronce, su huella SHA-256, su posición y su fecha de ingesta; una prueba automática abre los archivos y lo comprueba. Ejecución actual: 13,176 valores revisados, 13,176 trazables y 0 fallos.
+3. **Linaje:** cada valor de la capa oro apunta a su archivo de bronce, su huella SHA-256, su posición y su fecha de ingesta; una prueba automática abre los archivos y lo comprueba. E4-R1: 13,248 valores revisados, 13,248 trazables y 0 fallos.
 
 ## Ingeniería de Datos
 
@@ -27,19 +27,18 @@ Equipo registrado en E0: Luis Alfredo Ruiz Fuentes y Ariadna Andrea Muñoz Andra
 
 | Criterio de la rúbrica | Evidencia (enlace) | Nota del equipo |
 |---|---|---|
-| Diseño observacional factorial | [`laboratorio/e2_factorial.py`](../../laboratorio/e2_factorial.py) · [`resultados_e2.json`](../../laboratorio/resultados_e2.json) | Se analizan municipio y temporada como factores sobre 3,294 observaciones reales. No es experimento aleatorizado ni corrida agrícola. |
-| Dos factores con interacción | [`laboratorio/e2_factorial.py`](../../laboratorio/e2_factorial.py) | ANOVA tipo II con interacción municipio × temporada ejecutado sobre precipitación. |
-| Completo vs. fraccionado | [`laboratorio/e2_factorial.py`](../../laboratorio/e2_factorial.py) | Matriz completa 3×4 documentada; fraccionado y alias pendientes porque no existe experimento controlado. |
-| Análisis y confirmación | [`resultados_e2.json`](../../laboratorio/resultados_e2.json) | Supuestos residuales ejecutados; corrida de confirmación pendiente. |
+| Análisis observacional de dos factores | [`laboratorio/e2_factorial.py`](../../laboratorio/e2_factorial.py) · [`resultados_e2.json`](../../laboratorio/resultados_e2.json) | Se analizan municipio y temporada sobre 3,312 observaciones; es observacional, no el experimento aleatorizado propuesto en E0. |
+| ANOVA con interacción | [`resultados_e2.json`](../../laboratorio/resultados_e2.json) | ANOVA tipo II ejecutado; Shapiro de residuos rechaza normalidad en la muestra (p<0.001), y la estructura temporal no se modeló. No usar para inferencia causal. |
+| Diseño 2^k/fraccionado y confirmación | [`resultados_e2.json`](../../laboratorio/resultados_e2.json) | No ejecutados. No hay aleatorización, réplicas controladas, alias ni corrida de confirmación. |
 
 ## Calidad en los Sistemas de Información
 
 | Criterio de la rúbrica | Evidencia (enlace) | Nota del equipo |
 |---|---|---|
-| Evaluación ISO/IEC 25010 | Evidencia parcial: 74 pruebas aprobadas, 3 omitidas; benchmark E3 reproducible | El tiempo de replay se midió; `tracemalloc` representa asignaciones Python, no RAM total. |
+| Evaluación ISO/IEC 25010 | Evidencia parcial: 78 pruebas aprobadas, 3 omitidas; cobertura medida 74.59 %; benchmark E3 reproducible | El tiempo de replay se midió; `tracemalloc` representa asignaciones Python, no RAM total. |
 | Evaluación ISO/IEC 25012 | Evidencia parcial: linaje 100 % trazable y 0 fallos | Cubre precisión, trazabilidad y consistencia sobre la capa oro. |
 | Antecedentes normativos | [`docs/etica-datos.md`](../etica-datos.md) | Documenta licencias, privacidad, sesgos y uso académico. |
-| Auditoría cruzada | Pendiente de acta | Periodo objetivo del 19 al 23 de noviembre de 2026. |
+| Auditoría cruzada | Pendiente | No se encontró acta ni evidencia de cierre; no se declara completada. |
 
 ## Relatoría de etapa
 Enlace a [`docs/relatoria-E2.md`](../relatoria-E2.md)

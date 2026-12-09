@@ -11,8 +11,8 @@ agrícolas. El conjunto diario se encuentra en `data/oro/clima_oro_diario.csv` y
 - Cobertura histórica: archivos diarios de bronce disponibles en el repositorio.
 - Municipios: Colima, Manzanillo y Tecomán.
 - Variables principales: temperatura máxima, temperatura mínima, precipitación y viento máximo.
-- Última ejecución verificable: 3294 filas diarias y 111 filas mensuales.
-- Linaje: 13,176 valores revisados y 0 fallos.
+- Versión E4-R1 (2026-12-08): 3312 filas diarias, 111 filas mensuales y 13248
+  valores trazables sin fallos.
 
 ## Procedencia
 
@@ -22,7 +22,9 @@ agrícolas. El conjunto diario se encuentra en `data/oro/clima_oro_diario.csv` y
 
 ## Recolección y procesamiento
 
-El pipeline sigue Bronce → Plata → Oro:
+El pipeline sigue Bronce → Plata → Oro. En E4-R1 leyó 3600 filas, apartó 288
+duplicados, aprobó 3312 registros, conservó 203 atípicos para revisión y no
+imputó valores climáticos.
 
 1. Lectura y normalización de archivos JSON de Open-Meteo.
 2. Validación física y registro de defectos en cuarentena.

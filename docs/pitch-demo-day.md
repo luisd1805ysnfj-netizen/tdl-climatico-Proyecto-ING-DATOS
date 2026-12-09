@@ -1,74 +1,95 @@
 # Demo Day · Observatorio Climático y Agrícola
 
-**Duración:** 7 minutos · **Audiencia:** jurado docente  
-**Base de datos usada:** puerta de calidad ejecutada el 2026-12-02; consultar el JSON del reporte para la corrida vigente.
+**Duración:** pitch de 7 minutos + 5 minutos de preguntas  
+**Base:** referencia E4-R1 reconstruida offline el 2026-12-08T19:14:14.
 
-## Guion cronometrado
+## Guion de 7 minutos
 
-### 0:00–1:00 · Problema en campo
+### 0:00–1:00 · Problema y límites
 
-**Presentador:**  
-“Para tomar decisiones agrícolas hay que relacionar clima, cultivo y contexto de mercado, pero esos datos suelen consultarse por separado y con escalas distintas. En Colima —Colima, Tecomán y Manzanillo— y en la cobertura regional americana, queremos hacer esa exploración más accesible sin confundir una referencia con una cotización. El reto no es solo reunir datos: también es mostrar su origen, cobertura e incertidumbre.”
+“Productores e instituciones necesitan entender el clima local sin confundir
+una estimación de malla con una medición en parcela. El Observatorio organiza
+series de Colima, Tecomán y Manzanillo y permite explorar contexto climático.
+No certifica compradores ni sustituye asesoría agronómica.”
 
-“El Observatorio es una herramienta de consulta y comparación; no recomienda por sí mismo qué sembrar, no certifica compradores y no reemplaza asesoría agronómica o comercial.”
+“La entrevista incluida en la propuesta es una transcripción anonimizada
+declarada por el equipo. No tenemos consentimiento ni aceptación verificable
+del cliente; no la presentamos como estudio de campo independiente.”
 
-### 1:00–2:30 · Solución y arquitectura
+### 1:00–2:20 · Datos y arquitectura
 
-**Presentador:**  
-“El flujo de clima parte de capturas Open-Meteo y archivos SMN/CONAGUA en Bronce. El pipeline integra fuentes, valida el esquema con Pandera y separa filas inválidas o duplicadas en cuarentena; después limpia y etiqueta datos en Plata, y genera agregados diarios y mensuales en Oro, con linaje por archivo, huella y fila.”
+“La referencia E4-R1 procesó 3,600 filas climáticas locales de Open-Meteo
+Archive: 288 duplicados se apartaron, 3,312 pasaron la puerta y 203 filas
+atípicas se conservaron para revisión. El Oro tiene 3,312 filas diarias, 111
+mensuales y 13,248 valores con linaje comprobado; no hubo fallos de linaje.”
 
-“Para precios, `pipeline/precios.py` descarga el archivo oficial de FAOSTAT cuando corresponde, verifica `robots.txt`, hace pausas y reintentos, y conserva la copia Bronze si la fuente no responde. `scripts/export_frontend_data.py` transforma Oro y los reportes en `frontend/public/data/observatorio.json`. La aplicación usa React 19 y Vite; Recharts presenta series y proyecciones, y Leaflet muestra el mapa.”
+“No hay capturas climáticas SMN/CONAGUA ni capturas OSM en Bronce. FAOSTAT se
+procesa separadamente y contiene precios anuales al productor; no es una
+cotización mayorista ni una segunda fuente meteorológica. Open-Meteo gratuito
+requiere atribución y uso no comercial.”
 
-“En la corrida del 2 de diciembre: Pandera aprobó 3.309 de 3.309 filas integradas; hubo 270 duplicados de captura y 201 registros atípicos enviados a revisión sin borrarlos de Plata. Quedaron cero nulos sin resolver y cero fallos de linaje. El directorio y las simulaciones se distinguen claramente de datos y precios oficiales.”
+### 2:20–4:20 · Demostración
 
-### 2:30–5:30 · Demostración en vivo
+1. Abrir la interfaz React y seleccionar municipio. Aclarar que el clima es de
+   una celda/modelo, no de una estación en cada parcela.
+2. Abrir Fuentes y API; distinguir clima de Open-Meteo, precios históricos
+   FAOSTAT y ubicaciones mapeadas. No presentar puntos OSM como compradores.
+3. Mostrar el Oro y su reporte de linaje. Los valores publicados se rastrean a
+   archivos locales; la ejecución E4-R1 no hizo peticiones externas.
+4. Si una API en vivo no responde, usar la salida local e identificarla como
+   tal, sin inventar ni completar cifras.
 
-**Preparación:** iniciar desde la raíz con `python -m pipeline.run_pipeline`, `python scripts\export_frontend_data.py` y, desde `frontend`, `npm run dev`. Abrir la URL local que indique Vite. La aplicación inicia en **Observatorio**.
+### 4:20–5:40 · Análisis y resultados
 
-1. **2:30–3:10 · Seleccionar cultivo.** En el panel lateral, usar **Visualizar producto**, buscar “Tomate” y seleccionar su tarjeta. Señalar que el catálogo contiene 21 cultivos y que una partida genérica de FAOSTAT puede no identificar una variedad concreta.
-2. **3:10–3:50 · Comparar municipios.** Pulsar **Colima**, **Tecomán** y **Manzanillo** en **Comparativa rápida**. Mostrar que cambia la ubicación de referencia y el contexto climático; no presentar una estimación climática como observación de una estación local.
-3. **3:50–4:35 · Explorar el mapa.** En móvil, pulsar **Mapa** en la navegación inferior; en escritorio, usar el mapa del panel principal. Mostrar un nodo de mercado disponible y abrir su ficha. Leer la nota de referencia: sus coordenadas no prueban inventario, comprador, operación ni disponibilidad.
-4. **4:35–5:10 · Revisar el precio.** Abrir **Fuentes y API** y bajar a **Precio al productor · FAOSTAT**. Explicar que los cierres anuales se anclan en T4; la interpolación trimestral y la proyección hacia 2027 aparecen como **No oficial**, no como una cotización de central.
-5. **5:10–5:30 · Comprobar procedencia.** En la misma vista, mostrar las fuentes y estados: FAOSTAT es histórico al productor; SNIIM/SIAP, USDA AMS y ODEPA no tienen adaptadores directos activos. El endpoint opcional del directorio entrega ubicaciones, no precios.
+“E1 compara Simple, Holt, Holt-Winters y ARIMA para precipitación mensual. En
+la partición temporal utilizada, Holt-Winters tuvo el menor RMSE en los tres
+municipios. La serie es corta, el error porcentual es sensible a meses secos,
+y las bandas residuales no están calibradas como intervalos predictivos. No
+hay pronóstico propio de temperatura máxima.”
 
-**Si una API no responde:** no esperar ni cambiar etiquetas. Explicar que Open-Meteo puede mostrar consulta/caché/no disponible; usar el JSON local si está cargado y decir expresamente que ese dato no es un feed en vivo. No inventar cifras para completar la demostración.
+“E2 es una comparación observacional municipio por temporada, no un factorial
+aleatorizado. El diagnóstico de residuos rechaza normalidad; no afirmamos
+causalidad ni que exista una corrida confirmatoria.”
 
-### 5:30–6:30 · Rigor estadístico e impacto
+“E3 contiene PCA de cinco variables y biplot; los dos primeros componentes
+explican 56.54 por ciento de la varianza. La salida MANOVA fue numéricamente
+inválida y no la usamos para afirmar diferencias entre municipios.”
 
-**Presentador:**  
-“La serie mostrada cubre 2016-T1 a 2027-T4, pero no contiene 48 cotizaciones oficiales: FAOSTAT publica estos precios con periodicidad anual, así que los cierres reportados se colocan en T4. Los puntos intermedios y la proyección están identificados como no oficiales. La simulación local de cinco años usa la media de cinco observaciones anuales y muestra media más/menos una desviación estándar muestral; no ajusta estacionalidad ni es un pronóstico validado.”
+### 5:40–6:30 · Calidad
 
-“También hacemos visible lo que falta. Si no hay serie para el cultivo o país, la interfaz indica la ausencia o usa un respaldo explícitamente identificado; una coordenada de mercado no equivale a una oferta. El impacto potencial es facilitar exploración y conversación informada entre productores, cooperativas e investigadores; debe evaluarse con usuarios y no se presenta como resultado medido.”
+“La bitácora registra 57 éxitos y 3 respuestas HTTP 429 de 60 intentos, es
+decir 95 por ciento por intentos; no mide disponibilidad continua. La suite
+local registró 78 aprobadas, 3 omitidas y 74.59 por ciento de cobertura del
+pipeline. `pip-audit` no encontró vulnerabilidades conocidas. Gitleaks está
+configurado en CI, pero no se obtuvo un resultado local ni de Actions en este
+cierre.”
 
-### 6:30–7:00 · Sostenibilidad y cierre
+### 6:30–7:00 · Cierre
 
-**Presentador:**  
-“La propuesta es mantener el núcleo de consulta con datos públicos y ofrecer, a futuro, reportes institucionales, servicios de integración autorizados y acompañamiento agroclimático. Esas vías son hipótesis, no ingresos actuales. Antes de cualquier uso comercial hay que verificar licencias: el plan gratuito de Open-Meteo mostrado por la app es no comercial, y el uso de FAOSTAT requiere atribución y respetar sus términos.”
+“El producto es hoy una base académica reproducible para explorar datos y sus
+límites. Antes de decisiones agrícolas o uso comercial hacen falta validación
+con estaciones y usuarios, permisos compatibles, un experimento real y una
+MANOVA válida. Gracias.”
 
-“Nuestro cierre es un observatorio reproducible y explícito sobre sus límites: datos con linaje, estimaciones rotuladas y fuentes separadas. El siguiente paso es validar utilidad con usuarios y desplegar solo cuando permisos, calidad y operación estén resueltos.”
+## Preguntas · 5 minutos
 
-## Banco de defensa · 6 preguntas difíciles
+1. **¿El porcentaje de captura prueba disponibilidad del servicio?** No; es
+   éxito por intento registrado, no uptime continuo.
+2. **¿El pronóstico recomienda riego o fumigación?** No; es una comparación
+   exploratoria de precipitación y no una predicción validada en parcelas.
+3. **¿Hubo experimento factorial?** No. Solo se ejecutó ANOVA observacional
+   sobre municipio y temporada; aleatorización, réplicas y confirmación siguen
+   pendientes.
+4. **¿Qué concluye la MANOVA?** Nada en esta versión: Wilks/Pillai no pasaron
+   validaciones numéricas y el resultado se marca no interpretable.
+5. **¿Los precios son ofertas locales?** No; FAOSTAT son precios anuales al
+   productor. Los puntos del mapa tampoco acreditan un comprador.
+6. **¿Se puede comercializar?** No con el plan gratuito de Open-Meteo; se
+   requieren permisos, costos y validación comercial antes de cobrar.
 
-### 1. ¿Qué hacen con datos faltantes, duplicados y atípicos?
+## Evidencia para el jurado
 
-**Respuesta:** Pandera valida claves, fechas, rangos físicos y reglas de negocio. La puerta de la corrida indicada recibió 3.309 filas y aprobó 3.309; los 270 duplicados se separan antes de esa puerta. La limpieza interpola brechas de clima de hasta tres días y marca imputaciones. Se copiaron 201 filas atípicas a cuarentena de revisión y se conservaron en Plata; cero nulos quedaron sin resolver. No eliminamos extremos estadísticos automáticamente porque pueden ser eventos reales.
-
-### 2. ¿El precio FAOSTAT es el precio de una central de abasto?
-
-**Respuesta:** No. FAOSTAT Producer Prices es precio al productor, anual y nacional; no es una cotización mayorista. En la aplicación no hay feeds directos activos de SNIIM/SIAP, USDA AMS ni ODEPA. Los nodos de mercado son referenciales y no contienen ofertas ni inventario.
-
-### 3. ¿Qué validez tienen las proyecciones?
-
-**Respuesta:** Son exploratorias y no oficiales. El exportador ajusta una recta con hasta diez observaciones anuales recientes, exige al menos cinco y calcula una banda aproximada del 95% a partir de residuos. La interfaz coloca observaciones anuales en T4 e interpola trimestres; no se ha presentado una validación fuera de muestra que permita tratarlas como pronóstico comercial.
-
-### 4. ¿Cómo puede otra persona reproducir el resultado?
-
-**Respuesta:** Con Python 3.11 y las dependencias de `requirements.txt`, ejecutar `python -m pipeline.run_pipeline` y luego `python scripts\export_frontend_data.py`. Con Node compatible con Vite 8, ejecutar `npm ci` y `npm run dev` dentro de `frontend`. El mismo Bronze y las mismas dependencias son necesarios para replicar una salida idéntica; FAOSTAT puede actualizarse si falta la caché o si supera 30 días. El CI automatiza lint, pruebas, auditoría y puerta cuando existe Bronze, pero hoy no ejecuta el exportador ni el build del frontend.
-
-### 5. ¿Qué aporta GitHub Actions y qué falta?
-
-**Respuesta:** `ci.yml` corre en push y pull request: Ruff, pruebas con cobertura mínima del 60%, `pip-audit`, pipeline de calidad condicionado a la existencia de archivos de clima y Gitleaks. `captura.yml` agenda capturas Open-Meteo a las 14:00 UTC y permite ejecución manual; registra fallos y actualiza datos si la captura funciona. No hay paso de `npm ci`/`npm run build` ni regeneración de `observatorio.json` en esos workflows; es una mejora pendiente. Los tags `e0`–`e3` existen; `e4` se crea tras revisar y confirmar el commit final.
-
-### 6. ¿Se puede monetizar con estas fuentes y escalar a toda América?
-
-**Respuesta:** No automáticamente. El frontend actual tiene 475 series exportadas del periodo FAOSTAT 1991–2024 y 21 cultivos catalogados, pero la cobertura varía por cultivo y país; hay proxies genéricos y cultivos sin partida directa. Open-Meteo identifica su plan gratuito como no comercial y el código registra condiciones de atribución/términos para FAOSTAT. Antes de freemium, informes pagados o APIs comerciales se requieren licencias compatibles, adaptadores autorizados en servidor, caché, monitoreo y evaluación de costos. No se exponen llaves en `VITE_*`.
+- [Entrega E4](E4/ENTREGA.md)
+- [Reporte de Inteligencia](E4/reporte-inteligencia.md)
+- [Evaluación SQA y Sello](E4/evaluacion-calidad-sello.md)
+- [Reporte técnico final](reporte-final.md)

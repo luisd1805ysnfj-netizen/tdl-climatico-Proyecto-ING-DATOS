@@ -2,6 +2,11 @@
 
 **Estado:** implementación técnica existente; el tag Git `e3` existe en el repositorio y debe corresponder al contenido aprobado final.
 
+> **Corte de referencia:** el benchmark cuantitativo de este documento es el
+> replay histórico de E3 (3,495 filas de Bronce y 3,294 de Oro). No representa
+> la referencia E4-R1 regenerada el 2026-12-08, que contiene 3,312 filas de
+> Oro y 13,248 valores trazables. La ficha y reporte E4 enlazan esa versión.
+
 ## Resumen ejecutivo
 
 Se optimizó el paso de consolidación de fuentes del pipeline, se midió el cambio
@@ -83,10 +88,12 @@ Esta versión cubre clima de tres municipios de Colima y una sola fuente
 meteorológica; no incluye capturas reales de OSM ni la capa de mercado. Los
 valores extremos se conservan marcados.
 
-El laboratorio actual incluye PCA con cinco variables, aproximación Mardia,
-distancias Mahalanobis y MANOVA por municipio. Falta una prueba formal
-Henze-Zirkler, replicación independiente y publicación final del Mapa de
-componentes si se requiere un cierre más amplio.
+El laboratorio incluye PCA de cinco variables, biplot, aproximación Mardia,
+distancias Mahalanobis y MANOVA por municipio. En la referencia E4-R1, la
+salida MANOVA de statsmodels fue numéricamente inválida (Wilks no finito y
+Pillai fuera de [0,1]); no se interpreta ni se presenta como conclusión. Falta
+Henze-Zirkler, una MANOVA válida con supuestos adecuados y replicación
+independiente.
 
 El tag `e3` ya existe en el repositorio. No se movió ni se recreó durante
 esta revisión.

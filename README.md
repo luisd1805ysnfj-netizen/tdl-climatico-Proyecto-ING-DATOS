@@ -17,13 +17,13 @@ npm run dev
 
 ## Estado verificable
 
-- 3495 registros de bronce leídos en la última ejecución local.
-- 3294 registros aprobados en plata.
-- 111 filas mensuales en oro.
-- 13,176 valores revisados por linaje y 0 fallos.
-- Dataset curado E3: 3294 filas × 29 columnas; sin nulos en los campos publicados.
-- Suite raíz: 74 pruebas aprobadas y 3 omitidas.
-- Cobertura real de `pipeline/`: 86.75 %.
+- Referencia E4-R1, regenerada offline desde el Bronce local el 2026-12-08.
+- 3600 filas de Bronce leídas; 288 duplicados de captura; 3312 filas aceptadas.
+- 3312 filas de Plata y Oro diario; 111 filas mensuales; 203 filas atípicas en revisión.
+- 13248 valores revisados por linaje, 13248 trazables y 0 fallos.
+- Dataset curado de referencia: 3312 filas × 29 columnas, sin nulos.
+- Pruebas y estado del Sello: [docs/E4/ENTREGA.md](docs/E4/ENTREGA.md).
+- Reporte de Inteligencia: [docs/E4/reporte-inteligencia.md](docs/E4/reporte-inteligencia.md).
 
 ## Entregas
 
@@ -38,6 +38,7 @@ npm run dev
 - Relatoría E2: [docs/relatoria-E2.md](docs/relatoria-E2.md)
 - Plan SQA: [docs/plan-SQA.md](docs/plan-SQA.md)
 - Datasheet general: [docs/DATASHEET.md](docs/DATASHEET.md)
+- Entrega E4: [docs/E4/ENTREGA.md](docs/E4/ENTREGA.md)
 
 ## Benchmark y dataset curado E3
 
@@ -51,6 +52,8 @@ El benchmark compara el código base fijado en el reporte con el pipeline actual
 sin peticiones de red, y verifica que las capas generadas sean idénticas.
 Consulta [`docs/E3/benchmark.json`](docs/E3/benchmark.json) para métricas y
 [`data/curated/LICENSE-DATA.md`](data/curated/LICENSE-DATA.md) para atribución y licencia.
+Ese benchmark corresponde a su entrada histórica de E3; la referencia E4-R1
+actualiza las capas y el dataset desde el Bronce local.
 
 ## Prototipo web React
 

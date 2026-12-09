@@ -19,29 +19,29 @@
   "matriz_fraccionada": "No se dispone de experimentos aleatorizados ni réplicas controladas",
   "alias": "No aplicable: no existe diseño fraccionado ejecutado",
   "ahorro_corridas_pct": null,
-  "n_observaciones": 3294,
+  "n_observaciones": 3312,
   "anova_tipo_2": {
     "C(municipio)": {
-      "sum_sq": 656.844827,
+      "sum_sq": 671.671141,
       "df": 2,
-      "F": 5.347569,
-      "p_valor": 0.004801
+      "F": 5.047421,
+      "p_valor": 0.006476
     },
     "C(temporada_mensual)": {
-      "sum_sq": 15458.846507,
+      "sum_sq": 15287.495236,
       "df": 3,
-      "F": 83.90338,
+      "F": 76.587505,
       "p_valor": 0.0
     },
     "C(municipio):C(temporada_mensual)": {
-      "sum_sq": 1190.317738,
+      "sum_sq": 1174.341047,
       "df": 6,
-      "F": 3.230244,
-      "p_valor": 0.003632
+      "F": 2.941615,
+      "p_valor": 0.007275
     },
     "Residual": {
-      "sum_sq": 201564.919371,
-      "df": 3282,
+      "sum_sq": 219569.038663,
+      "df": 3300,
       "F": null,
       "p_valor": null
     }
@@ -49,11 +49,11 @@
   "supuestos": {
     "shapiro_residuos": {
       "n": 500,
-      "estadistico": 0.517586,
+      "estadistico": 0.547198,
       "p_valor": 0.0
     },
-    "media_residuos": -0.0,
-    "varianza_residuos": 61.210118
+    "media_residuos": 0.0,
+    "varianza_residuos": 66.315022
   },
   "confirmacion_tratamiento_optimo": {
     "estado": "Pendiente",

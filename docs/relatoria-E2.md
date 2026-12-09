@@ -2,6 +2,10 @@
 
 Equipo registrado en E0: Luis Alfredo Ruiz Fuentes y Ariadna Andrea Muñoz Andrade · Periodo documentado: 17 al 27 de noviembre de 2026
 
+> Actualización de cierre E4-R1: la referencia actual tiene 13,248/13,248
+> valores trazables sin fallos. El análisis estadístico E2 sigue siendo
+> observacional; no es el experimento aleatorizado propuesto.
+
 > Los integrantes constan en E0. Las horas individuales y una URL de interfaz
 > público no están registradas, por lo que no se asignan ni inventan.
 
@@ -21,7 +25,7 @@ términos y límites.
 | 17-nov | Huella SHA-256, posición y referencia por registro; verificación automática | Equipo | Pendiente de bitácora individual |
 | 17-nov | Extractor de Overpass con lista blanca, reintentos y pruebas offline | Equipo | Pendiente de bitácora individual; no hay captura real |
 | 23-nov | Consolidación documental de E2 | Equipo | Pendiente de bitácora individual |
-| 26-nov | Regeneración y verificación del pipeline con datos actuales | Equipo | 13,176 valores sin fallos de linaje |
+| 26-nov | Regeneración y verificación del pipeline de E2 | Equipo | Snapshot histórico E2 |
 | 27-nov | Revisión documental de E2 y límites de las fuentes | Revisión del repositorio | Sin captura real OSM; el tag `e2` ya existe, no se movió |
 
 ## 3. Qué decidimos y por qué
@@ -45,7 +49,7 @@ términos y límites.
   DataFrame empezó a emitir una advertencia de pandas porque no aplica a fechas. Se redondean ahora solo las columnas numéricas.
 - Defecto #2 (datos, diseño → revisión): el porcentaje de cobertura agrícola de Manzanillo se calcula sobre un círculo que
   incluye mar, así que subestima la cobertura en tierra. No se corrigió en esta etapa; se documentó como sesgo y queda como mejora.
-- Defecto #3 (entrega, estructura): parte de E2 quedó dentro de carpetas anidadas. Se corrigió usando la raíz como fuente principal. La verificación local actual registra 74 aprobadas y 3 omitidas.
+- Defecto #3 (entrega, estructura): parte de E2 quedó dentro de carpetas anidadas. Se corrigió usando la raíz como fuente principal. La ejecución local E4-R1 registra 78 aprobadas y 3 omitidas.
 - Defecto #4 (publicación): en una revisión anterior no existía el tag `e2` ni archivos reales OSM. El tag `e2` ya existe en el repositorio actual; no se movió durante esta auditoría. La captura real sigue pendiente de revisión de política y términos.
 
 ## 5. Qué aprendimos
@@ -63,9 +67,10 @@ de etiquetas es evidencia de minimización y *confidencialidad*.
 ## 6. Evidencias
 - Commits: se utiliza el historial verificable disponible en el repositorio actual.
 - Captura real de OSM: pendiente. No hay archivos `osm_agricola_*.json` ni `bitacora_osm.csv` reales; las pruebas OSM son offline. La aplicación web sí consulta Overpass para ubicaciones mapeadas, con caché en memoria del navegador; no se presenta esa consulta como una captura OSM guardada.
-- Pruebas: [`tests/test_linaje.py`](../tests/test_linaje.py) · [`tests/test_osm_offline.py`](../tests/test_osm_offline.py) · Resultado local actual: 74 aprobadas y 3 omitidas.
+- Pruebas: [`tests/test_linaje.py`](../tests/test_linaje.py) · [`tests/test_osm_offline.py`](../tests/test_osm_offline.py) · Resultado E4-R1: 78 aprobadas y 3 omitidas.
 - Reporte de linaje: [`data/oro/reporte_linaje.json`](../data/oro/reporte_linaje.json)
 - Interfaz React: [`frontend/src/App.jsx`](../frontend/src/App.jsx)
+- Cierre de datos y análisis: [`docs/E4/ENTREGA.md`](E4/ENTREGA.md)
 
 ## Uso de IA generativa
 Se utilizó asistencia de IA para redactar el borrador del extractor de OSM, la unión espacial, el linaje, las pruebas y las

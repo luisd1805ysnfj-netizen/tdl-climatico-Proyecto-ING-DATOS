@@ -60,6 +60,11 @@ por el equipo, no una evidencia independiente verificable. Confirmen
 consentimiento y exactitud con la persona entrevistada antes de reutilizarlo o
 publicarlo fuera del contexto académico.
 
+**Estado de validación E4:** no se localizó consentimiento firmado/registrado,
+aceptación verificable del cliente ni evidencia independiente de disposición de
+pago. Las respuestas y la hipótesis comercial no deben presentarse como
+validación de mercado concluida.
+
 ---
 
 ## 3. Las Tres Preguntas Analíticas

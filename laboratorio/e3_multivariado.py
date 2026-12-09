@@ -17,6 +17,27 @@ SALIDA = RAIZ / "laboratorio" / "resultados_e3.json"
 VARIABLES = ["tmax_c", "tmin_c", "precip_mm", "viento_max_kmh", "elevacion_m"]
 
 
+def _resumir_estadistico_multivariado(row):
+    resultado = {}
+    for key in ("Value", "Num DF", "Den DF", "F Value", "Pr > F"):
+        valor = float(row[key])
+        resultado[key] = round(valor, 6) if np.isfinite(valor) else None
+
+    valor_prueba = resultado["Value"]
+    p_valor = resultado["Pr > F"]
+    resultado["valido"] = (
+        valor_prueba is not None
+        and 0 <= valor_prueba <= 1
+        and resultado["F Value"] is not None
+        and p_valor is not None
+        and 0 <= p_valor <= 1
+    )
+    if not resultado["valido"]:
+        resultado["F Value"] = None
+        resultado["Pr > F"] = None
+    return resultado
+
+
 def ejecutar():
     df = pd.read_csv(DIARIO)
     variables = VARIABLES
@@ -60,9 +81,9 @@ def ejecutar():
     pillai = None
     for row_name, row in c_mun.iterrows():
         if "Wilks" in str(row_name):
-            wilks = {str(key): round(float(value), 6) if np.isscalar(value) else str(value) for key, value in row.items()}
+            wilks = _resumir_estadistico_multivariado(row)
         if "Pillai" in str(row_name):
-            pillai = {str(key): round(float(value), 6) if np.isscalar(value) else str(value) for key, value in row.items()}
+            pillai = _resumir_estadistico_multivariado(row)
 
     univariate = {}
     for variable in VARIABLES:
@@ -131,7 +152,11 @@ def ejecutar():
             "factor": "municipio",
             "wilks": wilks,
             "pillai": pillai,
-            "estado": "Resultados extraidos de statsmodels; revisar detalle si alguna tabla no expone Wilks/Pillai",
+            "estado": (
+                "No interpretable: al menos un estadístico es no finito o está fuera de rango."
+                if not wilks or not pillai or not wilks["valido"] or not pillai["valido"]
+                else "Estadísticos finitos y dentro de rango; revisar supuestos antes de inferir."
+            ),
         },
         "anova_separados": univariate,
         "biplot": "laboratorio/pca_biplot.png",

@@ -1,5 +1,10 @@
 # Relatoría E3 · Optimización, trazabilidad y dataset curado
 
+> Esta es la medición histórica de la entrega E3 (39 JSON de Bronce). La
+> distribución en las rutas de trabajo se regeneró como E4-R1; sus filas,
+> linaje y hashes actuales están en [docs/E4/ENTREGA.md](E4/ENTREGA.md) y
+> [docs/E3/datasheet.md](E3/datasheet.md).
+
 ## 1. Objetivo de la etapa
 
 La meta fue medir una mejora real del pipeline, comparar el antes y el después

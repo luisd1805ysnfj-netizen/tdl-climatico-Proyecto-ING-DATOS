@@ -1,69 +1,67 @@
 # Reporte técnico final · Observatorio Climático y Agrícola
 
+**Referencia E4-R1:** pipeline offline del 2026-12-08T19:14:14, a partir de
+los archivos locales de Bronce.
+
 ## Resumen ejecutivo
 
-El proyecto integra datos climáticos de Open-Meteo, una arquitectura
-Bronce-Plata-Oro, linaje verificable, controles de calidad y una interfaz React.
-El alcance presentado cubre Colima, Tecomán y Manzanillo y distingue datos
-observados de referencias orientativas. No declara precios oficiales,
-compradores confirmados ni recomendación agronómica.
+El proyecto implementa una cadena reproducible Bronce → Plata → Oro con puerta
+de calidad, cuarentena y linaje por valor, y publica un dataset curado. El
+alcance meteorológico persistido se limita a Open-Meteo Archive en Colima,
+Tecomán y Manzanillo. Los resultados son exploratorios y no sustituyen
+mediciones locales ni asesoría agronómica.
 
-## Flujo completo
+## Resultado de la referencia
 
-1. Captura diaria en Bronce con reintentos, timeout y bitácora.
-2. Integración y normalización.
-3. Puerta Pandera y cuarentena con motivos.
-4. Limpieza, imputación declarada y marcaje de atípicos.
-5. Construcción de Oro diario/mensual y verificación de linaje.
-6. Curación CSV/Parquet.
-7. Consumo del resultado procesado por React.
+Se leyeron 3,600 filas climáticas de Bronce; 288 duplicados se apartaron y
+3,312 registros pasaron la puerta. El Oro diario contiene 3,312 filas y el
+mensual 111. Se marcaron 203 filas atípicas para revisión, conservadas en
+Plata. No hubo nulos críticos sin resolver ni imputaciones. Se verificaron
+13,248 valores de linaje, todos trazables y sin fallos. El dataset curado tiene
+3,312 filas y 29 columnas, del 2023-11-23 al 2026-11-30.
 
-## Inteligencia para el cliente
+No hay captura climática persistida de SMN/CONAGUA ni captura OSM. FAOSTAT se
+conserva como una fuente separada de precios anuales al productor; no representa
+una cotización local ni una fuente de clima.
 
-### Hallazgo 1
-El sistema permite rastrear cada dato publicado hasta el archivo de bronce
-correspondiente. Esta trazabilidad reduce el riesgo de presentar una cifra
-climática sin procedencia.
+## Hallazgos estadísticos y cautelas
 
-**Incertidumbre:** los valores provienen de una celda o modelo de la API, no de
-una estación automática en cada parcela.
+- La comparación temporal de cuatro modelos se ejecutó solo para
+  precipitación. Holt-Winters tuvo el menor RMSE en los tres municipios dentro
+  de la partición de prueba disponible; no es validación externa. MAPE es alto
+  y sensible a precipitación cero. Las bandas residuales no están calibradas
+  para toma de decisiones, y no existe pronóstico propio de tmax.
+- E2 es un ANOVA observacional de municipio por temporada. No hubo
+  aleatorización, diseño 2^k, réplica controlada ni confirmación; además, el
+  diagnóstico de normalidad residual es desfavorable.
+- E3 produjo PCA de cinco variables y biplot. La MANOVA resultó numéricamente
+  inválida y no admite conclusión inferencial. La repetición diaria y la
+  variable de elevación asociada a municipio requieren una unidad de análisis
+  y supuestos mejor justificados.
 
-### Hallazgo 2
-Los datos permiten comparar temperaturas y precipitación entre municipios,
-pero no se dispone todavía de una serie suficiente para validar pronósticos
-agrícolas locales en producción.
+## Calidad, seguridad y operación
 
-**Incertidumbre:** ADF, ACF/PACF y intervalos requieren actualización continua
-y partición temporal fuera de la muestra.
-
-### Hallazgo 3
-El contexto geoespacial de OpenStreetMap puede aportar un mínimo de cobertura
-agrícola, no un inventario oficial.
-
-**Incertidumbre:** el mapeo voluntario es incompleto y puede incluir sesgo de
-representación.
+La bitácora contiene 57 éxitos de 60 intentos de captura (95 %) entre el
+13 de noviembre y el 2 de diciembre de 2026; es una proporción por intentos,
+no disponibilidad continua. Las pruebas locales registraron 78 aprobadas, 3
+omitidas y cobertura de 74.59 % para `pipeline/`. `pip-audit` no encontró
+vulnerabilidades conocidas. Gitleaks está configurado en CI, pero no se
+verificó una corrida local ni un resultado de Actions; no se declara cero
+secretos. La auditoría cruzada no tiene acta de cierre.
 
 ## Recomendación
 
-Usar el observatorio como apoyo de planeación y no como recomendación de
-aplicación agronómica. Antes de cobro comercial: validar fuentes oficiales,
-licencias, consentimiento de datos personales, cobertura geográfica y capacidad
-operativa.
+Mantener el uso como exploración académica. Antes de una recomendación agrícola
+o despliegue comercial, validar pronósticos con datos independientes, obtener
+aceptación/consentimiento verificable, ejecutar el experimento factorial
+propuesto y resolver permisos y costos. La API gratuita de Open-Meteo tiene
+restricción de uso no comercial; la licencia del proyecto no amplía los
+derechos sobre la fuente.
 
-## Modelo de negocio preliminar
+## Entregables relacionados
 
-**Cliente inicial:** asociaciones, módulos de riego y dirección municipal que
-necesiten reportes climáticos agregados.
-
-**Oferta propuesta:** suscripción mensual por organización con actualizaciones,
-calidad, linaje y reporte PDF.
-
-**Costo pendiente de medir:** infraestructura React/API, almacenamiento,
-capturas, soporte, licencias comerciales, revisión agronómica y monitoreo.
-
-**Precio:** no definido hasta contar con costo operativo, volumen de usuarios
-y permisos comerciales de proveedores.
-
-**Defensa de mercado:** cobrar por automatización verificable, calidad,
-linaje, alertas y soporte, no por afirmar pronósticos superiores a su
-incertidumbre real.
+- [Ficha de entrega E4](E4/ENTREGA.md)
+- [Reporte de Inteligencia](E4/reporte-inteligencia.md)
+- [Evaluación de calidad y Sello TDL](E4/evaluacion-calidad-sello.md)
+- [Datasheet del dataset](E3/datasheet.md)
+- [Guion Demo Day](pitch-demo-day.md)

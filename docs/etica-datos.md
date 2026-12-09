@@ -1,6 +1,6 @@
 # Ética, legalidad y gobernanza de datos
 
-Observatorio Climático y Mercado · Última revisión documental: 27 de noviembre
+Observatorio Climático y Mercado · Revisión documental E4-R1: 8 de diciembre
 de 2026.
 
 > Esta revisión describe los servicios y datos presentes en el repositorio. No
@@ -100,6 +100,12 @@ ubicación:
   consentimiento. Revisar la legislación de privacidad vigente antes de publicar
   el servicio.
 
+La entrevista de E0 está anonimizada y transcrita en la propuesta, pero el
+repositorio no contiene consentimiento, audio ni registro independiente. No hay
+aceptación verificable de cliente ni evidencia independiente de disposición de
+pago. La transcripción debe tratarse como testimonio declarado por el equipo,
+no como validación comercial o estudio de campo confirmado.
+
 ## 4. Sesgos y límites de interpretación
 
 | Riesgo | Efecto | Mitigación |
@@ -116,10 +122,12 @@ ubicación:
 
 Cada valor climático de Oro se rastrea al archivo Bronce mediante nombre,
 huella SHA-256, fila y fecha de ingesta; los valores imputados deben declarar el
-método. La puerta de calidad conserva registros inválidos en cuarentena con
-motivo. Gitleaks está configurado en CI; la revisión actual no encontró claves
-API asignadas en el código activo. Mantener TollGuru como secreto de servidor y
-no subir `.env.local`.
+método. E4-R1 revisó 13,248 valores, todos trazables, sin fallos. La puerta de
+calidad conserva filas rechazadas en cuarentena con motivo. `pip-audit` local
+no encontró vulnerabilidades conocidas; Gitleaks está configurado en CI, pero
+no se ejecutó localmente ni se verificó un resultado de Actions. Por ello no se
+afirma ausencia de secretos. Mantener TollGuru como secreto de servidor y no
+subir `.env.local`.
 
 Referencias consultadas:
 

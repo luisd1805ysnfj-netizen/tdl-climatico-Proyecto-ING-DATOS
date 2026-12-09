@@ -109,7 +109,7 @@ def ejecutar():
             {
                 "fecha": date.strftime("%Y-%m"),
                 "pronostico": round(float(value), 6),
-                "limite_inferior_95": round(float(value - 1.96 * sigma), 6),
+                "limite_inferior_95": round(max(0.0, float(value - 1.96 * sigma)), 6),
                 "limite_superior_95": round(float(value + 1.96 * sigma), 6),
             }
             for date, value in zip(future_dates, forecast_values)

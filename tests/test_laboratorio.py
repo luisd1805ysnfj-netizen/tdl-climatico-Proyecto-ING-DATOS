@@ -11,6 +11,10 @@ def test_resultados_e1_tienen_modelos_e_intervalos():
         assert set(municipio["modelos_prueba"]) >= {"simple", "holt", "holt_winters", "arima"}
         assert len(municipio["pronostico_6_meses"]) == 6
         assert {"MAE", "RMSE", "MAPE_pct"} <= set(next(iter(municipio["modelos_prueba"].values())))
+        assert all(
+            forecast["limite_inferior_95"] >= 0
+            for forecast in municipio["pronostico_6_meses"]
+        )
 
 
 def test_resultados_e2_declaran_estado_observacional():
@@ -28,3 +32,10 @@ def test_resultados_e3_tienen_pca_mahalanobis_y_manova():
     assert "wilks" in datos["manova"]
     assert "pillai" in datos["manova"]
     assert datos["biplot"]
+    json.dumps(datos, allow_nan=False)
+    for name in ("wilks", "pillai"):
+        resultado = datos["manova"][name]
+        assert "valido" in resultado
+        if not resultado["valido"]:
+            assert resultado["F Value"] is None
+            assert resultado["Pr > F"] is None

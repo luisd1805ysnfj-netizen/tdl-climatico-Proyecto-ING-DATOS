@@ -1,5 +1,8 @@
 # Relatoría final · E0–E4
 
+**Corte de cierre:** referencia E4-R1 regenerada offline el 2026-12-08. La
+ficha de [entrega E4](E4/ENTREGA.md) consolida métricas y pendientes reales.
+
 ## 1. Qué nos propusimos
 
 Integrar ingeniería de datos, estadística y calidad en un observatorio
@@ -34,6 +37,11 @@ cuando no corresponde consultar una API.
   referirse únicamente a React.
 - Se completaron scripts E1, E2 observacional y E3 reproducibles.
 - Se añadieron registros PSP individuales y cálculo de disponibilidad/MTBF/MTTR.
+- Se alinearon Oro, linaje, dataset curado, PSP y entregables documentales en
+  una referencia de 3,312 filas diarias y 13,248 valores trazables.
+- E2 quedó explícitamente identificado como análisis observacional, no como
+  experimento factorial aleatorizado.
+- E3 produjo PCA/biplot, pero la MANOVA numéricamente inválida no se interpreta.
 
 ## 5. Qué aprendimos
 
@@ -43,6 +51,8 @@ no anexos. Los datos no sustituyen mediciones locales ni juicio profesional.
 ## 6. Evidencias
 
 - [Reporte final](reporte-final.md)
+- [Reporte de Inteligencia](E4/reporte-inteligencia.md)
+- [Evaluación SQA y Sello TDL](E4/evaluacion-calidad-sello.md)
 - [Dataset curado](../data/curated/)
 - [Laboratorio](../laboratorio/)
 - [Fuentes y interfaz React](../frontend/src/App.jsx)

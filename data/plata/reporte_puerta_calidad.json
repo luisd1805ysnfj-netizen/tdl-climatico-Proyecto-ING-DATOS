@@ -1,21 +1,21 @@
 {
-  "ejecutado": "2026-12-15T11:09:03",
-  "bronce_registros": 3831,
-  "duplicados_captura": 480,
+  "ejecutado": "2026-12-16T06:53:38",
+  "bronce_registros": 3852,
+  "duplicados_captura": 498,
   "puerta": {
-    "registros_recibidos": 3351,
-    "registros_aprobados": 3351,
+    "registros_recibidos": 3354,
+    "registros_aprobados": 3354,
     "registros_en_cuarentena": 0,
     "pct_rechazo": 0.0,
     "rechazos_por_regla": {}
   },
-  "cuarentena_total": 681,
+  "cuarentena_total": 700,
   "cuarentena_revision": {
-    "registros": 201,
-    "registros_atipicos": 201,
+    "registros": 202,
+    "registros_atipicos": 202,
     "registros_con_nulos_sin_resolver": 0,
-    "archivo": "data/cuarentena/revision_estadistica/cuarentena_20261215_110902.csv",
-    "registros_conservados_en_plata": 201
+    "archivo": "data/cuarentena/revision_estadistica/cuarentena_20261216_065336.csv",
+    "registros_conservados_en_plata": 202
   },
   "faltantes": [
     {
@@ -54,20 +54,20 @@
     "viento_max_kmh": 0
   },
   "atipicos": {
-    "atipico_tmax_c": 32,
-    "atipico_tmin_c": 66,
+    "atipico_tmax_c": 33,
+    "atipico_tmin_c": 67,
     "atipico_viento_max_kmh": 65,
     "atipico_precip_mm": 63,
     "atipico_multivariado": 34,
-    "atipico_cualquiera": 201
+    "atipico_cualquiera": 202
   },
-  "plata_filas": 3351,
-  "oro_diario_filas": 3351,
+  "plata_filas": 3354,
+  "oro_diario_filas": 3354,
   "oro_mensual_filas": 114,
   "reduccion_pct": 96.6,
   "linaje": {
-    "valores_revisados": 13404,
-    "trazables": 13404,
+    "valores_revisados": 13416,
+    "trazables": 13416,
     "imputados": 0,
     "sin_dato": 0,
     "fallos": 0,

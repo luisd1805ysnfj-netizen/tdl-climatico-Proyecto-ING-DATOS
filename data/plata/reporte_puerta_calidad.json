@@ -1,5 +1,5 @@
 {
-  "ejecutado": "2026-12-16T06:53:38",
+  "ejecutado": "2026-12-16T22:01:18",
   "bronce_registros": 3852,
   "duplicados_captura": 498,
   "puerta": {
@@ -14,7 +14,7 @@
     "registros": 202,
     "registros_atipicos": 202,
     "registros_con_nulos_sin_resolver": 0,
-    "archivo": "data/cuarentena/revision_estadistica/cuarentena_20261216_065336.csv",
+    "archivo": "data/cuarentena/revision_estadistica/cuarentena_20261216_220117.csv",
     "registros_conservados_en_plata": 202
   },
   "faltantes": [

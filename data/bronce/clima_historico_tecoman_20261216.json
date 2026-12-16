@@ -1,7 +1,7 @@
 {
   "latitude": 18.87522,
   "longitude": -103.90747,
-  "generationtime_ms": 1.7429590225219727,
+  "generationtime_ms": 0.1958608627319336,
   "utc_offset_seconds": -21600,
   "timezone": "America/Mexico_City",
   "timezone_abbreviation": "GMT-6",
@@ -27,14 +27,14 @@
       30.2,
       31.2,
       29.0,
-      29.0,
-      29.5,
+      28.9,
+      29.4,
       29.7,
-      29.6
+      29.5
     ],
     "temperature_2m_min": [
       21.0,
-      22.6,
+      22.5,
       21.8,
       22.8,
       22.9,

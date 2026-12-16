@@ -98,3 +98,6 @@ timestamp_utc,municipio,exito,http_status,filas,intentos,duracion_s,error
 2026-12-16T06:53:33+00:00,tecoman,True,200,7,1,0.64,
 2026-12-16T06:53:33+00:00,colima,True,200,7,1,1.64,
 2026-12-16T06:53:33+00:00,manzanillo,True,200,7,1,0.16,
+2026-12-16T22:01:14+00:00,tecoman,True,200,7,1,0.6,
+2026-12-16T22:01:14+00:00,colima,True,200,7,1,0.15,
+2026-12-16T22:01:14+00:00,manzanillo,True,200,7,1,0.15,

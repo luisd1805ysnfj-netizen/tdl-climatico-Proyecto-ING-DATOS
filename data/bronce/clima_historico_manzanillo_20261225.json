@@ -1,0 +1,63 @@
+{
+  "latitude": 19.086115,
+  "longitude": -104.30405,
+  "generationtime_ms": 0.5185604095458984,
+  "utc_offset_seconds": -21600,
+  "timezone": "America/Mexico_City",
+  "timezone_abbreviation": "GMT-6",
+  "elevation": 37.0,
+  "daily_units": {
+    "time": "iso8601",
+    "temperature_2m_max": "°C",
+    "temperature_2m_min": "°C",
+    "precipitation_sum": "mm",
+    "wind_speed_10m_max": "km/h"
+  },
+  "daily": {
+    "time": [
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-19",
+      "2026-12-20",
+      "2026-12-21",
+      "2026-12-22",
+      "2026-12-23"
+    ],
+    "temperature_2m_max": [
+      30.0,
+      29.5,
+      29.7,
+      30.1,
+      31.0,
+      30.2,
+      29.8
+    ],
+    "temperature_2m_min": [
+      22.9,
+      23.8,
+      23.1,
+      24.0,
+      24.8,
+      23.7,
+      23.1
+    ],
+    "precipitation_sum": [
+      0.0,
+      0.0,
+      0.0,
+      0.4,
+      0.6,
+      0.0,
+      0.0
+    ],
+    "wind_speed_10m_max": [
+      7.8,
+      8.0,
+      9.3,
+      9.4,
+      9.6,
+      8.6,
+      10.5
+    ]
+  }
+}
